@@ -16,11 +16,6 @@ FROM base AS deps
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
-# ── production-only dependencies (worker runtime) ──
-FROM base AS prod-deps
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-
 # ── build ──
 FROM deps AS build
 COPY . .
@@ -32,11 +27,9 @@ FROM build AS tools
 USER node
 CMD ["sh", "-c", "npx prisma migrate deploy && npm run jobs:setup"]
 
-# ── background worker ──
+# ── background worker (single self-contained bundle, no node_modules) ──
 FROM base AS worker
 ENV NODE_ENV=production
-COPY package.json ./
-COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist/worker.mjs ./dist/worker.mjs
 USER node
 CMD ["node", "--conditions=react-server", "dist/worker.mjs"]

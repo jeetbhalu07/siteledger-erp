@@ -22,8 +22,19 @@ function createClient(url: string) {
   return new PrismaClient({ adapter, log: ["warn", "error"] });
 }
 
-export const db: PrismaClient = globalForDb.__prisma ?? createClient(env().DATABASE_URL);
-if (process.env.NODE_ENV !== "production") globalForDb.__prisma = db;
+function client(): PrismaClient {
+  // Created on first use, not at import: `next build` must not need runtime secrets.
+  globalForDb.__prisma ??= createClient(env().DATABASE_URL);
+  return globalForDb.__prisma;
+}
+
+export const db: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    const c = client();
+    const value: unknown = Reflect.get(c, prop, c);
+    return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(c) : value;
+  },
+});
 
 export type TenantScope = { orgId: string; userId: string };
 export type Tx = Prisma.TransactionClient;
