@@ -1,0 +1,12 @@
+{
+  "_comment": "Advisories accepted after review. Each entry expires; CI fails again after the date. Never add an advisory without a reason.",
+  "advisories": [
+    {
+      "id": "GHSA-7589-6fvf-x4pw",
+      "package": "effect (<=3.22.0, via prisma -> @prisma/config)",
+      "reason": "ReDoS in Schema.TemplateLiteral. Used only by the Prisma CLI config loader at migrate time on our own prisma.config.ts; never reached by user input or the runtime app. npm's suggested fix is a downgrade to prisma 6.",
+      "reviewed": "2026-12-08",
+      "expires": "2027-03-31"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "scripts": {
     "setup:dev": "./scripts/setup-dev.sh",
     "dev": "next dev",
-    "build": "prisma generate && next build && npm run build:worker",
+    "build": "prisma generate && next build && rm -f .next/standalone/.env .next/standalone/.env.* && npm run build:worker",
     "build:worker": "esbuild src/worker/index.ts --bundle --platform=node --target=node22 --format=esm --conditions=react-server --packages=external --alias:@=./src --outfile=dist/worker.mjs",
     "start": "next start",
     "worker": "tsx --conditions=react-server src/worker/index.ts",
@@ -25,7 +25,8 @@
     "backup": "./scripts/backup.sh",
     "restore": "./scripts/restore.sh",
     "backup:verify": "./scripts/verify-restore.sh",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "audit:check": "node scripts/audit-check.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1186.0",
