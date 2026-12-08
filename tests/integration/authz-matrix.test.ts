@@ -120,6 +120,15 @@ describe("authorization matrix", () => {
     expect(JSON.stringify(audit!.after)).not.toContain(r.data.tempPassword!);
   });
 
+  it("reports a duplicate mobile number as a field error", async () => {
+    current.ctx = contexts.get("owner")!;
+    const phone = `98${String(Date.now()).slice(-8)}`;
+    const first = await createUserAction({ name: "Phone One", email: `p1-${randomUUID()}@example.test`, phone, roleKeys: ["read_only"], allSites: false });
+    expect(first.ok).toBe(true);
+    const second = await createUserAction({ name: "Phone Two", email: `p2-${randomUUID()}@example.test`, phone: `+91${phone}`, roleKeys: ["read_only"], allSites: false });
+    expect(second).toMatchObject({ ok: false, error: { code: "CONFLICT", fieldErrors: { phone: ["users.phoneTaken"] } } });
+  });
+
   it("keeps at least one active Super Admin", async () => {
     const owner = contexts.get("owner")!;
     current.ctx = owner;

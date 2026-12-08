@@ -220,7 +220,8 @@
     "siteAccess": "Site access",
     "siteAccessSaved": "Site access updated.",
     "emailTaken": "This email is already a member of this organization.",
-    "noSites": "No sites yet."
+    "noSites": "No sites yet.",
+    "phoneTaken": "This mobile number is already registered to another account. Use a different number or leave it empty."
   },
   "roles": {
     "title": "Roles & permissions",

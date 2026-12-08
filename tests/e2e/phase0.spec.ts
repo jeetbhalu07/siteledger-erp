@@ -89,10 +89,11 @@ test("admin journey: 2FA sign-in, users, step-up, roles, audit, system, isolatio
   await shot(page, "users", "mobile");
   await page.setViewportSize(VIEWPORTS.desktop);
   await page.getByRole("button", { name: "Add user" }).click();
-  await page.locator("#cu-name").fill("Ramesh Solanki");
+  const newName = `Ramesh Solanki ${randomBytes(2).toString("hex")}`;
+  await page.locator("#cu-name").fill(newName);
   await page.locator("#cu-email").fill(`ramesh.${randomBytes(3).toString("hex")}@example.test`);
-  await page.locator("#cu-phone").fill("9876543210");
-  await page.getByText("Site Supervisor").click();
+  await page.locator("#cu-phone").fill(`9${String(Date.now()).slice(-9)}`);
+  await page.getByRole("dialog").getByText("Site Supervisor").click();
   await shot(page, "users-create", "desktop");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByText("Confirm it's you")).toBeVisible();
@@ -102,11 +103,11 @@ test("admin journey: 2FA sign-in, users, step-up, roles, audit, system, isolatio
   await expect(page.getByText("Temporary password")).toBeVisible();
   await shot(page, "users-temp-password", "desktop");
   await page.getByRole("button", { name: "Close" }).first().click();
-  await expect(page.getByRole("link", { name: /Ramesh Solanki/u })).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(newName, "u") })).toBeVisible();
 
   // User detail
-  await page.getByRole("link", { name: /Ramesh Solanki/u }).click();
-  await expect(page.getByRole("heading", { name: "Ramesh Solanki" })).toBeVisible();
+  await page.getByRole("link", { name: new RegExp(newName, "u") }).click();
+  await expect(page.getByRole("heading", { name: newName })).toBeVisible();
   await shot(page, "user-detail", "desktop");
 
   // Roles matrix
@@ -114,7 +115,11 @@ test("admin journey: 2FA sign-in, users, step-up, roles, audit, system, isolatio
   await expect(page.getByRole("heading", { name: "Roles & permissions" })).toBeVisible();
   await shot(page, "roles", "desktop");
 
-  // Audit log is advanced-only
+  // Audit log is advanced-only (start from Simple: a reused database keeps the previous run's choice)
+  await page.getByRole("button", { name: "My account" }).click();
+  await page.getByRole("menuitem", { name: "View mode" }).hover();
+  await page.getByRole("menuitemradio", { name: /Simple/u }).click();
+  await page.waitForTimeout(800);
   await page.goto("/en/settings/audit");
   await expect(page.getByText("Page not found")).toBeVisible();
   await page.goto("/en");

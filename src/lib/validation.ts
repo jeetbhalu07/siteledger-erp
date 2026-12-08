@@ -12,6 +12,7 @@ export const passwordSchema = z
 export const indianMobileSchema = z
   .string()
   .trim()
-  .regex(/^(\+91)?[6-9]\d{9}$/u, { message: "errors.invalidPhone" });
+  .regex(/^(\+91)?[6-9]\d{9}$/u, { message: "errors.invalidPhone" })
+  .transform((v) => v.slice(-10)); // stored as the 10-digit national number
 
 export const totpCodeSchema = z.string().trim().regex(/^\d{6}$/u, { message: "mfa.invalidCode" });

@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { createHmac } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { createHash, createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 
 export type E2ECreds = {
@@ -41,13 +41,27 @@ export function totpNow(secret: string, offsetSteps = 0) {
 }
 
 /** Waits until a fresh TOTP step starts, so a code is never reused (the server blocks replays). */
+/** Codes already used in earlier runs against the same database (E2E_REUSE_DB) are rejected as replays. */
+const TOTP_STATE = ".secrets/e2e-totp-last.json";
+
+function lastCodeOnDisk(key: string): string | undefined {
+  try {
+    return (JSON.parse(readFileSync(TOTP_STATE, "utf8")) as Record<string, string>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
 export async function freshTotp(page: Page, secret: string, lastUsed: { code?: string }) {
+  const key = createHash("sha256").update(secret).digest("hex").slice(0, 16);
+  const previous = lastUsed.code ?? lastCodeOnDisk(key);
   let code = totpNow(secret);
-  while (code === lastUsed.code) {
+  while (code === previous) {
     await page.waitForTimeout(1000);
     code = totpNow(secret);
   }
   lastUsed.code = code;
+  writeFileSync(TOTP_STATE, JSON.stringify({ [key]: code }), { mode: 0o600 });
   return code;
 }
 

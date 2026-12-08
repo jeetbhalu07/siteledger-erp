@@ -52,6 +52,10 @@ export const createUserAction = defineAction(
       });
       if (already) throw new AppError("CONFLICT", "users.emailTaken", { email: ["users.emailTaken"] });
     }
+    if (!existing && input.phone) {
+      const phoneOwner = await ctx.tx.user.findUnique({ where: { phone: input.phone }, select: { id: true } });
+      if (phoneOwner) throw new AppError("CONFLICT", "users.phoneTaken", { phone: ["users.phoneTaken"] });
+    }
     const tempPassword = existing ? null : temporaryPassword();
     const user =
       existing ??

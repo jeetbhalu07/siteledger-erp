@@ -58,7 +58,7 @@ describe("validation", () => {
   it("normalizes email and validates Indian mobiles", () => {
     expect(emailSchema.parse("  Admin@Example.TEST ")).toBe("admin@example.test");
     expect(indianMobileSchema.safeParse("9876543210").success).toBe(true);
-    expect(indianMobileSchema.safeParse("+919876543210").success).toBe(true);
+    expect(indianMobileSchema.parse("+919876543210")).toBe("9876543210");
     expect(indianMobileSchema.safeParse("5876543210").success).toBe(false);
   });
 

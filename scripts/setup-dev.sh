@@ -41,3 +41,11 @@ done
 $PSQL_SUPER -d postgres -c "ALTER ROLE siteledger_owner CREATEDB" >/dev/null
 mkdir -p storage backups .secrets && chmod 700 storage backups .secrets
 echo "Roles and databases ready. Next: npm run db:migrate && npm run db:seed"
+
+# Dev-only backup key pair. In production the private key is kept OFF the server (runbook §1).
+if command -v age-keygen >/dev/null && [[ ! -f .secrets/backup-identity.txt ]]; then
+  age-keygen -o .secrets/backup-identity.txt 2>/dev/null
+  age-keygen -y .secrets/backup-identity.txt > .secrets/backup-recipients.txt
+  chmod 600 .secrets/backup-identity.txt
+  echo "Created a development backup key pair in .secrets/."
+fi
