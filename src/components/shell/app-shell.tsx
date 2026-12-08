@@ -93,16 +93,16 @@ export function AppShell({ data, defaultOpen, children }: { data: ShellData; def
           {t("common.skipToContent")}
         </a>
         <AppSidebar data={data} />
-        <SidebarInset>
+        <SidebarInset className="min-w-0">
           <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-4">
             <SidebarTrigger className="-ml-1 hidden md:inline-flex" aria-label={t("nav.toggleSidebar")} />
             <Separator orientation="vertical" className="mr-1 hidden h-4 md:block" />
             <Breadcrumbs />
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
               <Button
                 variant="outline"
                 size="sm"
-                className="hidden w-56 justify-start gap-2 text-muted-foreground md:inline-flex"
+                className="hidden w-40 justify-start gap-2 text-muted-foreground md:inline-flex lg:w-56"
                 onClick={() => setSearchOpen(true)}
               >
                 <Search />
@@ -113,9 +113,10 @@ export function AppShell({ data, defaultOpen, children }: { data: ShellData; def
               <UserMenu data={data} />
             </div>
           </header>
-          <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 sm:px-6 sm:pt-6 md:pb-10">
+          {/* SidebarInset is the <main> landmark; this is the skip-link target. */}
+          <div id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 pt-4 pb-24 outline-none sm:px-6 sm:pt-6 md:pb-10">
             {children}
-          </main>
+          </div>
           <BottomNav onSearch={() => setSearchOpen(true)} onAdd={() => setAddOpen(true)} />
         </SidebarInset>
         <CommandPalette data={data} open={searchOpen} onOpenChange={setSearchOpen} />

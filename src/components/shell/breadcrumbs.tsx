@@ -18,14 +18,15 @@ export function Breadcrumbs() {
     }),
   ];
   return (
-    <Breadcrumb aria-label={t("nav.breadcrumb")} className="min-w-0">
+    <Breadcrumb aria-label={t("nav.breadcrumb")} className="min-w-0 flex-1 overflow-hidden">
       <BreadcrumbList className="flex-nowrap">
         {crumbs.map((c, i) => {
           const last = i === crumbs.length - 1;
           return (
             <Fragment key={c.href}>
-              {i > 0 ? <BreadcrumbSeparator className={i < crumbs.length - 1 ? "hidden sm:block" : undefined} /> : null}
-              <BreadcrumbItem className={!last ? "hidden sm:inline-flex" : "min-w-0"}>
+              {/* Below lg only the current page is shown (no leading separator). */}
+              {i > 0 ? <BreadcrumbSeparator className="hidden lg:block" /> : null}
+              <BreadcrumbItem className={!last ? "hidden lg:inline-flex" : "min-w-0"}>
                 {last ? (
                   <BreadcrumbPage className="truncate">{c.label}</BreadcrumbPage>
                 ) : (

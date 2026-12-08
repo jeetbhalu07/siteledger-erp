@@ -79,7 +79,7 @@ export function LoginForm() {
       {!challenge ? (
         <>
           <CardHeader>
-            <CardTitle className="text-xl">{t("loginTitle")}</CardTitle>
+            <CardTitle className="text-xl"><h1>{t("loginTitle")}</h1></CardTitle>
             <CardDescription>{t("loginSubtitle")}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -105,7 +105,7 @@ export function LoginForm() {
       ) : (
         <>
           <CardHeader>
-            <CardTitle className="text-xl">{t("codeTitle")}</CardTitle>
+            <CardTitle className="text-xl"><h1>{t("codeTitle")}</h1></CardTitle>
             <CardDescription>{useRecovery ? t("recoveryCode") : t("codeSubtitle")}</CardDescription>
           </CardHeader>
           <CardContent>

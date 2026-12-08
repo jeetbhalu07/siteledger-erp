@@ -23,7 +23,7 @@ export function SetupFlow({ mustChangePassword, mfaRequired }: { mustChangePassw
   return (
     <Card className="w-full max-w-xl shadow-sm">
       <CardHeader>
-        <CardTitle className="text-xl">{current === "done" ? t("done") : t("title")}</CardTitle>
+        <CardTitle className="text-xl"><h1>{current === "done" ? t("done") : t("title")}</h1></CardTitle>
         {current !== "done" ? <CardDescription>{t("subtitle")}</CardDescription> : null}
       </CardHeader>
       <CardContent className="grid gap-6">

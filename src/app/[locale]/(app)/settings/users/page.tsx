@@ -55,12 +55,12 @@ async function Content({ locale, searchParams }: { locale: Locale; searchParams:
       ) : (
         <>
           {/* Mobile: cards */}
-          <ul className="grid gap-2 md:hidden">
+          <ul className="grid grid-cols-1 gap-2 md:hidden">
             {result.rows.map((m) => (
-              <li key={m.id}>
-                <Link href={`/settings/users/${m.id}`} className="grid gap-1.5 rounded-xl border bg-card p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate font-medium">{m.user.name}</span>
+              <li key={m.id} className="min-w-0">
+                <Link href={`/settings/users/${m.id}`} className="grid min-w-0 gap-1.5 rounded-xl border bg-card p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <span className="flex min-w-0 items-center justify-between gap-2">
+                    <span className="min-w-0 truncate font-medium">{m.user.name}</span>
                     <StatusBadge tone={m.isActive ? "success" : "neutral"}>{m.isActive ? t("common.active") : t("common.inactive")}</StatusBadge>
                   </span>
                   <span className="truncate text-sm text-muted-foreground">{m.user.email}</span>

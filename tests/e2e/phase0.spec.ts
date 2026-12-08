@@ -5,10 +5,13 @@ import { creds, freshTotp, signIn, totpNow, typeOtp } from "./helpers";
 const SHOTS = "docs/screenshots/phase-0";
 const VIEWPORTS = { mobile: { width: 360, height: 780 }, tablet: { width: 768, height: 1024 }, desktop: { width: 1280, height: 800 } } as const;
 
+/** Secrets (TOTP keys, QR codes, recovery codes) are masked in every committed screenshot. */
+const secretMasks = (page: Page) => [page.locator("code"), page.locator("img[src^='data:image/svg']"), page.locator("ol.font-mono")];
+
 async function shot(page: Page, name: string, viewport: keyof typeof VIEWPORTS = "desktop") {
   await page.setViewportSize(VIEWPORTS[viewport]);
   await page.waitForLoadState("networkidle");
-  await page.screenshot({ path: `${SHOTS}/${name}-${VIEWPORTS[viewport].width}.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/${name}-${VIEWPORTS[viewport].width}.png`, fullPage: true, mask: secretMasks(page) });
 }
 
 test.describe.configure({ mode: "serial" });
@@ -39,6 +42,8 @@ test("first sign-in: change password, enrol 2FA, save recovery codes", async ({ 
   await expect(page).toHaveURL(/\/en\/setup$/u);
   await expect(page.getByText("Secure your account").first()).toBeVisible();
   await shot(page, "setup-password", "mobile");
+  await shot(page, "setup-password", "desktop");
+  await page.setViewportSize(VIEWPORTS.mobile);
 
   const newPassword = `New pass ${randomBytes(6).toString("hex")}`;
   await page.locator("#pw-current").fill(c.newcomer.password);
@@ -50,10 +55,13 @@ test("first sign-in: change password, enrol 2FA, save recovery codes", async ({ 
   const secret = (await page.locator("code").first().innerText()).trim();
   expect(secret).toMatch(/^[A-Z2-7]{32}$/u);
   await shot(page, "setup-2fa", "mobile");
+  await shot(page, "setup-2fa", "desktop");
+  await page.setViewportSize(VIEWPORTS.mobile);
   await typeOtp(page, totpNow(secret));
   await page.getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByText("Save your recovery codes")).toBeVisible();
   await expect(page.locator("ol.font-mono li")).toHaveCount(10);
+  await shot(page, "setup-recovery-codes", "mobile");
   await page.getByLabel("I have saved these codes").check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("link", { name: "Go to home" }).click();
