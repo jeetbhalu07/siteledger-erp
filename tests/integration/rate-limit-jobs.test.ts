@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { hitRateLimit, purgeRateLimits } from "@/server/security/rate-limit";
 import { runAuditVerify, runCleanup } from "@/server/jobs/handlers";
 import { checkHealth, latestMigration } from "@/server/health";
-import { ownerDb, uniq } from "../support/fixtures";
+import { createOrg, ownerDb, uniq } from "../support/fixtures";
 
 afterAll(async () => {
   await ownerDb.$disconnect();
@@ -23,6 +23,7 @@ describe("rate limiting", () => {
 
 describe("background jobs and health", () => {
   it("verifies all audit chains and records the run", async () => {
+    await createOrg("Jobs A");
     const result = await runAuditVerify();
     expect(result.chains).toBeGreaterThan(0);
     const run = await ownerDb.opsRun.findFirstOrThrow({ where: { kind: "AUDIT_VERIFY" }, orderBy: { startedAt: "desc" } });
@@ -30,7 +31,8 @@ describe("background jobs and health", () => {
   });
 
   it("removes expired sign-in artefacts and records the run", async () => {
-    const user = await ownerDb.user.findFirstOrThrow();
+    const { admin } = await createOrg("Jobs B");
+    const user = admin.user;
     const old = new Date(Date.now() - 40 * 86_400_000);
     await ownerDb.session.create({ data: { userId: user.id, expiresAt: old, createdAt: old, lastSeenAt: old } });
     const result = await runCleanup();
