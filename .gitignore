@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js / build
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & secrets — NEVER commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.age
+age-key*.txt
+secrets/
+docker/secrets/
+credentials*.json
+
+# Backups & dumps
+*.dump
+*.sql.gz
+backups/
+docker/data/
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Logs & OS / editor
+*.log
+npm-debug.log*
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude local settings
+.claude/settings.local.json
