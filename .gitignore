@@ -58,3 +58,4 @@ dist/
 
 # Throwaway smoke-test secrets
 .smoke/
+.vitest/

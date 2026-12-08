@@ -29,7 +29,7 @@ CMD ["sh", "-c", "npx prisma migrate deploy && npm run jobs:setup"]
 
 # ── background worker (single self-contained bundle, no node_modules) ──
 FROM base AS worker
-ENV NODE_ENV=production
+ENV NODE_ENV=production SERVICE_NAME=worker
 COPY --from=build /app/dist/worker.mjs ./dist/worker.mjs
 USER node
 CMD ["node", "--conditions=react-server", "dist/worker.mjs"]

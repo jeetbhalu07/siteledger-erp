@@ -17,5 +17,16 @@
 | [0013](0013-mobile-first-pwa-with-offline-draft-queue-in-mvp.md) | Mobile-first PWA with offline draft queue in MVP | Accepted |
 | [0014](0014-invoice-based-revenue-by-default-with-optional-auto-reversin.md) | Invoice-based revenue by default with optional auto-reversing WIP accrual | Proposed — awaiting C-2 |
 | [0015](0015-repository-documentation-as-project-memory.md) | Repository documentation as project memory | Accepted |
+| [0016](0016-multi-tenant-isolation-with-postgresql-rls.md) | Organization isolation with PostgreSQL row-level security | Accepted |
+| [0017](0017-credentials-auth-with-database-sessions.md) | Credentials sign-in with database-backed sessions and a two-step challenge | Accepted |
+| [0018](0018-nextjs-cache-components.md) | Next.js 16 Cache Components and partial prerendering | Accepted |
+| [0019](0019-csp-without-nonces.md) | Content Security Policy without nonces | Accepted |
+| [0020](0020-proxied-encrypted-uploads.md) | Uploads proxied through the app and encrypted at rest | Accepted |
+| [0021](0021-utc-database-sessions.md) | Database sessions run in UTC | Accepted |
+| [0022](0022-native-postgres-for-development-and-infrastructure-isolation.md) | Native PostgreSQL for development; strict infrastructure isolation | Accepted |
+| [0023](0023-secret-free-builds-and-bundled-worker.md) | Secret-free image builds, BuildKit and a self-contained worker bundle | Accepted |
+| [0024](0024-nginx-edge-and-container-hardening.md) | Nginx edge configuration and container hardening | Accepted |
+| [0025](0025-age-encrypted-backups.md) | Backups encrypted with age public keys | Accepted |
+| [0026](0026-dependency-advisory-acceptance.md) | Dependency advisories: gate with a dated allowlist | Accepted |
 
 New ADRs: copy the format, next number, add to this table. Superseded ADRs keep their file with status `Superseded by ADR-xxxx`.

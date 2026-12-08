@@ -6,7 +6,7 @@ Last updated: 2026-12-08
 | Phase | Name | Status | Blocked by | Branch | Sign-off |
 |------|------|--------|-----------|--------|---------|
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
-| 0 | Foundation | ⏳ Not started — waiting for approval of v2 plan | — | — | — |
+| 0 | Foundation | ✅ Complete — awaiting owner review & sign-off (CI not yet run: no remote) | — | phase-0/foundation | ⏳ |
 | 1 | Configuration & ledger core | ⏸ Not started | C-1, C-4 (seed only) | — | — |
 | 2 | Sites, quick entry & Rojmel | ⏸ | C-7 (staging) | — | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
@@ -36,21 +36,27 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 - [x] Open questions classified · [x] Architecture review · [x] ADRs 0001–0015 · [x] Backup/restore runbook
 - [x] CLAUDE.md · [x] Git initialised
 
-## Phase 0 checklist (from doc 13 §4)
-- [ ] 0.1 Scaffold & lint rules
-- [ ] 0.2 Tailwind/shadcn, tokens, fonts
-- [ ] 0.3 i18n en/gu + vocabulary scan
-- [ ] 0.4 Docker dev services
-- [ ] 0.5 Prisma, withTx, decimal/date utils
-- [ ] 0.6 Core schema migration + grants
-- [ ] 0.7 Auth.js, Argon2id, 2FA, step-up
-- [ ] 0.8 Permissions, roles, authorize/scopedWhere, defineAction
-- [ ] 0.9 Audit service, viewer, hash-chain verify
-- [ ] 0.10 App shell, modes, theme
-- [ ] 0.11 Settings: users, roles, site access, policy viewer
-- [ ] 0.12 File storage
-- [ ] 0.13 pg-boss worker, health route
-- [ ] 0.14 Backup/restore scripts (dev)
-- [ ] 0.15 Dockerfile + prod compose + Nginx
-- [ ] 0.16 CI + gitleaks
-- [ ] 0.17 Seed (roles, Super Admin from env)
+## Phase 0 checklist (from doc 13 §4) — details in docs/PHASE-0-COMPLETION-REPORT.md
+- [x] 0.1 Scaffold & lint rules *(boundary lint plugin deferred to Phase 1)*
+- [x] 0.2 Tailwind/shadcn, tokens, fonts *(`/dev/ui` gallery replaced by the screenshot matrix)*
+- [x] 0.3 i18n en/gu + vocabulary scan *(one file per locale, not simple/advanced split)*
+- [x] 0.4 ~~Docker dev services~~ superseded by native PostgreSQL (ADR-0022)
+- [x] 0.5 Prisma, transactions, decimal/date utils
+- [x] 0.6 Core schema migration + grants *(NumberSequence deferred to Phase 1)*
+- [x] 0.7 Auth.js, Argon2id, 2FA, step-up
+- [x] 0.8 Permissions, roles, authorize/scopedWhere, defineAction
+- [x] 0.9 Audit service, viewer, hash-chain verify
+- [x] 0.10 App shell, modes, theme
+- [x] 0.11 Settings: users, roles, site access *(policy viewer deferred: no policies before Phase 1)*
+- [x] 0.12 File storage *(encrypted proxied uploads, ADR-0020; client image compression deferred to Phase 2)*
+- [x] 0.13 pg-boss worker, health route
+- [x] 0.14 Backup/restore scripts (dev) — drill passed
+- [x] 0.15 Dockerfile + prod compose + Nginx — smoke-tested at 9ea3fd1
+- [ ] 0.16 CI + gitleaks — gitleaks ✅; workflow written and actionlint-clean but **never run** (no remote; needs owner approval)
+- [x] 0.17 Seed (roles, Super Admin from env)
+
+## Phase 0 extras completed
+- [x] Security audit (`docs/security/phase-0-security-audit.md`), F-01 replay race fixed
+- [x] UI review matrix (`docs/ui-review-phase-0.md`)
+- [x] Infrastructure isolation guards + runbook; incident record for the Furniture ERP VM
+- [x] ADRs 0016–0026; deployment, backup and isolation runbooks; test report

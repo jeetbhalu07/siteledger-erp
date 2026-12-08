@@ -1,5 +1,11 @@
 # 14 — Production Deployment Strategy
 
+> **Phase 0 implementation status (2026-12-08).** The production stack exists and is smoke-tested: see
+> [runbooks/deployment.md](runbooks/deployment.md). Differences from the plan below: development uses **native PostgreSQL**
+> (no dev compose, ADR-0022); files use the app's encrypted **local** driver or any S3 service — no MinIO container (ADR-0020);
+> the worker is a separate image built from the same Dockerfile (ADR-0023); one app replica for now. Backups: ADR-0025 and
+> [runbooks/backup-restore.md](runbooks/backup-restore.md). Hosting (§1) is still decision C-7.
+
 ## 1. Target topology (single VPS — recommended start)
 A 4 vCPU / 8 GB RAM / 160 GB SSD Linux VM in an Indian region (e.g., AWS Lightsail/EC2 Mumbai, DigitalOcean Bangalore, or E2E/Hostinger India). Final choice per doc 15.
 

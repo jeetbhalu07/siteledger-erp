@@ -4,6 +4,37 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-08 — Session 3: Phase 0 implementation (complete, awaiting sign-off)
+
+**Done**
+- All Phase 0 tasks on branch `phase-0/foundation` (see `docs/PHASE-0-COMPLETION-REPORT.md` for status per task, evidence and deviations).
+- Tests: 30 unit, 107 integration (real Postgres), 7 E2E (incl. 100-screenshot UI matrix) — all pass.
+- Security audit with evidence (`docs/security/phase-0-security-audit.md`); fixed a TOTP/recovery-code replay race (F-01).
+- Production Docker stack built with BuildKit and smoke-tested at commit `9ea3fd1` (app 348 MB, worker 245 MB).
+- Backup → destroy → restore drill passed; dev `backup:verify` passed.
+- Infrastructure isolation guards after the Furniture ERP incident (`docs/incidents/2026-12-08-furniture-erp-docker-vm.md`).
+- Docs: ADRs 0016–0026, runbooks (deployment, backup/restore, infrastructure isolation), UI review, test report, CLAUDE.md commands + isolation rules.
+
+**Current state**
+- App runs natively: `npm run start -- --port 3000` (production build) + `npm run worker`, against native PostgreSQL DB `siteledger`.
+  The dev Super Admin ("Local Admin", org "Development Organization") has not signed in yet; first sign-in forces a password change + 2FA.
+- Nothing pushed; no remote. `main` contains planning docs only.
+
+**Waiting on the owner**
+1. Manual review of the running app → Phase 0 sign-off → merge `phase-0/foundation` into `main`.
+2. Approval to create a **private** GitHub repository and push, so CI (incl. image build, Trivy, smoke test) can run.
+3. Furniture ERP (separate project): approval of the read-only diagnostic plan in the incident record. Do not touch it otherwise.
+4. Answers to C-1…C-7 (C-1 and C-4 before Phase 1 seeds accounts).
+
+**Next steps (only after approval)**
+1. Push to a private remote, make CI green (rebuild images, run `scripts/smoke-stack.sh` in CI).
+2. Phase 1 per doc 13: ledger mechanism, posting templates, metric registry, `verify:ledger` — no CoA/tax seed until C-1/C-4.
+3. Phase 1 backlog from Phase 0: boundary lint plugin, `NumberSequence`, policy registry viewer, XSS payload E2E (F-03), recovery-code HMAC (F-04), `audit_verify` org check (F-05).
+
+**Known issues** — see completion report §18 (CI not run; images not rebuilt since `9ea3fd1`; dev timestamps before UTC fix; 11 GB free disk).
+
+---
+
 ## 2026-12-08 — Session 2: Planning v2 after owner review
 
 **Done**

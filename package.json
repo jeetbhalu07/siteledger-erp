@@ -8,7 +8,7 @@
     "build": "prisma generate && next build && rm -f .next/standalone/.env .next/standalone/.env.* && npm run build:worker",
     "build:worker": "esbuild src/worker/index.ts --bundle --platform=node --target=node22 --format=esm --conditions=react-server --alias:@=./src --external:@node-rs/argon2 --external:pg-native --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" --log-level=warning --outfile=dist/worker.mjs",
     "start": "next start",
-    "worker": "tsx --conditions=react-server src/worker/index.ts",
+    "worker": "SERVICE_NAME=worker tsx --env-file-if-exists=.env --conditions=react-server src/worker/index.ts",
     "lint": "eslint --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
