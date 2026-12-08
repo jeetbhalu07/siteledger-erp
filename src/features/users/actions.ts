@@ -133,8 +133,9 @@ export const resetPasswordAction = defineAction(
     assertNotSelf(ctx, input.membershipId);
     const m = await ctx.tx.membership.findFirst({ where: { id: input.membershipId, organizationId: ctx.auth.orgId }, include: { user: true } });
     if (!m) throw new AppError("NOT_FOUND");
-    const [{ n }] = await ctx.tx.$queryRaw<{ n: number }[]>`SELECT user_membership_count(${m.userId}::uuid) AS n`;
-    if (n > 1) throw new AppError("FORBIDDEN", "users.sharedAccount");
+    const rows = await ctx.tx.$queryRaw<{ n: number | bigint }[]>`SELECT user_membership_count(${m.userId}::uuid) AS n`;
+    // Fail closed: if the count is unavailable, treat the account as shared.
+    if (rows[0] === undefined || Number(rows[0].n) > 1) throw new AppError("FORBIDDEN", "users.sharedAccount");
     const tempPassword = temporaryPassword();
     await ctx.tx.user.update({
       where: { id: m.userId },

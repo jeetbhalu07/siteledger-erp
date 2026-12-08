@@ -22,8 +22,9 @@ else
   echo ".env exists — keeping it."
 fi
 
-# shellcheck disable=SC1091
-set -a; source .env; set +a
+envval() { grep -E "^$1=" .env | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+MIGRATION_DATABASE_URL=$(envval MIGRATION_DATABASE_URL)
+DATABASE_URL=$(envval DATABASE_URL)
 OWNER_PW=$(sed -E 's#.*siteledger_owner:([^@]+)@.*#\1#' <<<"$MIGRATION_DATABASE_URL")
 APP_PW=$(sed -E 's#.*siteledger_app:([^@]+)@.*#\1#' <<<"$DATABASE_URL")
 

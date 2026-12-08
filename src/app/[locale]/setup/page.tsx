@@ -42,7 +42,7 @@ export default async function SetupPage({ params }: PageProps<"/[locale]/setup">
           <SignOutButton />
         </div>
       </header>
-      <main className="flex flex-1 justify-center px-4 pt-4 pb-16">
+      <main className="flex flex-1 items-start justify-center px-4 pt-4 pb-16">
         <Suspense fallback={<Skeleton className="h-96 w-full max-w-xl rounded-xl" />}>
           <SetupContent locale={locale} />
         </Suspense>

@@ -11,7 +11,7 @@ import { decryptString, encryptString, sha256Hex } from "@/server/security/crypt
 import { hitRateLimit } from "@/server/security/rate-limit";
 import { generateTotpSecret, otpauthUri, verifyTotp, base32Encode } from "@/server/security/totp";
 import { normalizeRecoveryCode, totpSecretContext } from "@/server/auth/login-service";
-import { passwordSchema, totpCodeSchema } from "@/lib/validation";
+import { totpCodeSchema } from "@/lib/validation";
 import { routing } from "@/i18n/routing";
 import { randomBytes } from "node:crypto";
 import type { ActionContext } from "@/server/actions/define-action";

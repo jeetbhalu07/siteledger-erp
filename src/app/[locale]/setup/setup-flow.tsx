@@ -1,18 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { CheckCircle2, KeyRound, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Link, useRouter } from "@/i18n/navigation";
 import { ChangePasswordForm } from "@/features/account/components/change-password-form";
 import { TotpEnrollment } from "@/features/account/components/totp-enrollment";
 import { cn } from "@/lib/utils";
 
 export function SetupFlow({ mustChangePassword, mfaRequired }: { mustChangePassword: boolean; mfaRequired: boolean }) {
   const t = useTranslations("setup");
-  const router = useRouter();
+  const locale = useLocale();
   const [passwordDone, setPasswordDone] = useState(!mustChangePassword);
   const [mfaDone, setMfaDone] = useState(!mfaRequired);
   const steps = [
@@ -53,8 +52,9 @@ export function SetupFlow({ mustChangePassword, mfaRequired }: { mustChangePassw
         {current === "done" ? (
           <div className="flex flex-col items-start gap-4">
             <CheckCircle2 className="size-10 text-success" aria-hidden />
-            <Button asChild onClick={() => router.refresh()}>
-              <Link href="/">{t("goHome")}</Link>
+            {/* Full navigation: the client router may still hold the earlier redirect to this page. */}
+            <Button asChild>
+              <a href={`/${locale}`}>{t("goHome")}</a>
             </Button>
           </div>
         ) : null}

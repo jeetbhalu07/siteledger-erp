@@ -51,3 +51,7 @@ src/generated/
 storage/
 .secrets/
 /AGENTS.md.bak
+storage-test/
+playwright-report/
+test-results/
+dist/

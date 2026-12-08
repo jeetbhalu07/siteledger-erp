@@ -6,10 +6,10 @@ import { completeLogin } from "./login-service";
 import { requestInfoFrom } from "../security/request-info";
 
 class InvalidChallenge extends CredentialsSignin {
-  code = "invalid_challenge";
+  override code = "invalid_challenge";
 }
 class InvalidCode extends CredentialsSignin {
-  code = "invalid_code";
+  override code = "invalid_code";
 }
 
 const credentialsSchema = z.object({

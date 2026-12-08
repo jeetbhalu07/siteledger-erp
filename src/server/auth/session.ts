@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { connection } from "next/server";
 import { auth } from "./auth";
 import { db, withTenantTx } from "../db";
 import { env } from "../env";
@@ -26,6 +27,8 @@ export type CurrentSession = {
 
 /** Validates the session cookie against the database. Returns null when not signed in. */
 export const getCurrentSession = cache(async (): Promise<CurrentSession | null> => {
+  // Per-request: never part of a prerendered shell or a runtime prefetch.
+  await connection();
   const s = await auth();
   if (!s?.sid) return null;
   const row = await db.session.findUnique({ where: { id: s.sid }, include: { user: true } });

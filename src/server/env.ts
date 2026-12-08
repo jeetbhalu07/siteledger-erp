@@ -38,7 +38,9 @@ const schema = z
         if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "required when STORAGE_DRIVER=s3" });
       }
     }
-    if (env.NODE_ENV === "production" && !env.APP_URL.startsWith("https://")) {
+    // Production requires HTTPS, except a production build exercised on this machine (E2E tests).
+    const localhost = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/u.test(env.APP_URL);
+    if (env.NODE_ENV === "production" && !env.APP_URL.startsWith("https://") && !localhost) {
       ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "must be https in production" });
     }
   });
