@@ -11,6 +11,7 @@ need pg_dump; need age; need shasum
 KEEP_DAYS=30
 [[ "${1:-}" == "--keep-days" ]] && KEEP_DAYS="${2:?}"
 URL="${MIGRATION_DATABASE_URL:-$(envval MIGRATION_DATABASE_URL)}"
+assert_siteledger_db "$URL"
 DIR="${BACKUP_DIR:-$(envval BACKUP_DIR)}"; DIR="${DIR:-./backups}"
 RECIPIENTS="${BACKUP_AGE_RECIPIENTS_FILE:-$(envval BACKUP_AGE_RECIPIENTS_FILE)}"
 STORAGE="${STORAGE_LOCAL_DIR:-$(envval STORAGE_LOCAL_DIR)}"; STORAGE="${STORAGE:-./storage}"

@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { isSiteLedgerDatabaseUrl } from "@/config/database-guard";
 
 const bool = z
   .enum(["true", "false", "1", "0", ""])
@@ -14,7 +15,10 @@ const schema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     APP_URL: z.url(),
-    DATABASE_URL: z.string().startsWith("postgres"),
+    DATABASE_URL: z
+      .string()
+      .startsWith("postgres")
+      .refine(isSiteLedgerDatabaseUrl, "must point to a SiteLedger database (siteledger or siteledger_*)"),
     AUTH_SECRET: z.string().min(32),
     ENCRYPTION_KEY: base64Key32,
     STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),

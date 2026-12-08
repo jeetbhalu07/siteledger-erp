@@ -20,9 +20,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "$IDENTITY" && -n "$TARGET" ]] || { echo "--identity and --target are required" >&2; exit 1; }
-[[ "$TARGET" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || { echo "Invalid target database name" >&2; exit 1; }
+[[ "$TARGET" =~ ^siteledger_[a-z0-9_]{1,50}$ ]] || { echo "Target must be a new SiteLedger database name: siteledger_<suffix>" >&2; exit 1; }
 
 OWNER_URL="${MIGRATION_DATABASE_URL:-$(envval MIGRATION_DATABASE_URL)}"
+assert_siteledger_db "$OWNER_URL"
 ADMIN_URL=$(with_db "$OWNER_URL" postgres)
 APP_ROLE=$(sed -E 's#^[a-z]+://([^:]+):.*#\1#' <<<"${DATABASE_URL:-$(envval DATABASE_URL)}")
 OWNER_ROLE=$(sed -E 's#^[a-z]+://([^:]+):.*#\1#' <<<"$OWNER_URL")

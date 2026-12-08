@@ -9,6 +9,7 @@
 import "dotenv/config";
 import { readdirSync } from "node:fs";
 import pg from "pg";
+import { assertSiteLedgerDatabaseUrl } from "../src/config/database-guard";
 
 const TENANT_TABLES = ["organization", "membership", "role", "role_permission", "membership_role", "site", "membership_site", "policy_setting", "attachment", "audit_log"];
 
@@ -19,6 +20,7 @@ async function main() {
   const positional = args.filter((_, i) => i !== storageIdx && i !== storageIdx + 1);
   const url = positional[0] ?? process.env.MIGRATION_DATABASE_URL;
   if (!url) throw new Error("owner connection URL required");
+  assertSiteLedgerDatabaseUrl(url);
   const appRole = new URL(process.env.DATABASE_URL ?? "postgres://siteledger_app@x/y").username;
   const c = new pg.Client({ connectionString: url });
   await c.connect();

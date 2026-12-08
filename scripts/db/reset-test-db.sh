@@ -3,12 +3,14 @@
 # Refuses to run against any other database.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-envval() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+source scripts/lib-env.sh
 : "${TEST_MIGRATION_DATABASE_URL:=$(envval TEST_MIGRATION_DATABASE_URL)}"
 : "${TEST_DATABASE_URL:=$(envval TEST_DATABASE_URL)}"
 URL="${TEST_MIGRATION_DATABASE_URL:?TEST_MIGRATION_DATABASE_URL is required}"
 APP_URL_DB="${TEST_DATABASE_URL:?TEST_DATABASE_URL is required}"
-[[ "$URL" =~ /siteledger_test($|\?) ]] || { echo "Refusing: not the test database" >&2; exit 1; }
+assert_siteledger_db "$URL" siteledger_test; assert_siteledger_db "$APP_URL_DB" siteledger_test
+assert_local_db "$URL"
+confirm_destructive "This drops and rebuilds every table in" siteledger_test
 
 psql "$URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 DROP SCHEMA IF EXISTS pgboss CASCADE;

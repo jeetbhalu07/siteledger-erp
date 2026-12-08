@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 source scripts/lib-env.sh
 IDENTITY="${2:?usage: verify-restore.sh --identity <age-private-key-file>}"
 URL="${MIGRATION_DATABASE_URL:-$(envval MIGRATION_DATABASE_URL)}"
+assert_siteledger_db "$URL"
 DIR="${BACKUP_DIR:-$(envval BACKUP_DIR)}"; DIR="${DIR:-./backups}"
 LATEST=$(ls -1t "$DIR"/siteledger-*.dump.age 2>/dev/null | head -1)
 [[ -n "$LATEST" ]] || { echo "No backups found in $DIR" >&2; exit 1; }

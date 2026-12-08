@@ -4,7 +4,7 @@ import { base32Decode, base32Encode, hotp, totp, verifyTotp, totpStep } from "@/
 beforeAll(() => {
   process.env.ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
   process.env.APP_URL = "http://localhost:3000";
-  process.env.DATABASE_URL = "postgresql://unused@localhost/unused";
+  process.env.DATABASE_URL = "postgresql://unused@localhost/siteledger_unit_unused";
   process.env.AUTH_SECRET = "x".repeat(40);
 });
 
