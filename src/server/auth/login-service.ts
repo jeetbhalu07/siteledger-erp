@@ -138,17 +138,28 @@ export async function completeLogin(
   const lastOrg = await db.userPreference.findUnique({ where: { userId_key: { userId: user.id, key: "lastOrgId" } } });
   const orgId = memberships.find((m) => m.organizationId === lastOrg?.value)?.organizationId ?? memberships[0]!.organizationId;
 
+  // Compare-and-set: a TOTP step or recovery code can be spent once, even by concurrent sign-ins.
+  if (totpStep !== null || remainingRecovery) {
+    const spent = await db.user.updateMany({
+      where: { id: user.id, totpLastStep: user.totpLastStep, recoveryCodeHashes: { equals: user.recoveryCodeHashes } },
+      data: {
+        ...(totpStep !== null ? { totpLastStep: totpStep } : {}),
+        ...(remainingRecovery ? { recoveryCodeHashes: remainingRecovery } : {}),
+      },
+    });
+    if (spent.count !== 1) {
+      await auditPlatform("auth.mfa.failed", user.id, info, { reason: "code_already_used" });
+      return { ok: false, reason: "INVALID_CODE" };
+    }
+  }
+
   const claimed = await db.loginChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now } });
   if (claimed.count !== 1) return { ok: false, reason: "INVALID_CHALLENGE" };
 
   const session = await withTenantTx({ orgId, userId: user.id }, async (tx) => {
     await tx.user.update({
       where: { id: user.id },
-      data: {
-        lastLoginAt: now,
-        ...(totpStep !== null ? { totpLastStep: totpStep } : {}),
-        ...(remainingRecovery ? { recoveryCodeHashes: remainingRecovery } : {}),
-      },
+      data: { lastLoginAt: now },
     });
     const s = await tx.session.create({
       data: {

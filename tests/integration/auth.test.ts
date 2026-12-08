@@ -89,7 +89,24 @@ describe("authentication", () => {
     expect(await completeLogin({ challengeToken: s2.challengeToken, recoveryCode: "abcde-12345" }, info)).toEqual({ ok: false, reason: "INVALID_CODE" });
   });
 
-  it("expires challenges", async () => {
+  it("accepts a TOTP code or recovery code only once even for concurrent sign-ins", async () => {
+    const { org } = await createOrg("Auth F2");
+    const u = await createUser({ totp: true, recoveryCodes: ["fghij-67890"] });
+    await addMember(org.id, ["read_only"], { userId: u.user.id });
+    const challenges = async (n: number) =>
+      Promise.all(Array.from({ length: n }, async () => {
+        const s = await login(u.user.email, u.password, "203.0.113.61");
+        if (!s.ok) throw new Error("unreachable");
+        return s.challengeToken;
+      }));
+    const code = totp(u.totpSecret!);
+    const byCode = await Promise.all((await challenges(4)).map((t) => completeLogin({ challengeToken: t, code }, info)));
+    expect(byCode.filter((r) => r.ok)).toHaveLength(1);
+    const byRecovery = await Promise.all((await challenges(4)).map((t) => completeLogin({ challengeToken: t, recoveryCode: "fghij-67890" }, info)));
+    expect(byRecovery.filter((r) => r.ok)).toHaveLength(1);
+  });
+
+    it("expires challenges", async () => {
     const { org } = await createOrg("Auth G");
     const m = await addMember(org.id, ["read_only"]);
     const start = await login(m.user.email, m.password!, "203.0.113.70");

@@ -105,7 +105,9 @@ export const stepUpAction = defineAction(
         ? verifyTotp(decryptString(user.totpSecretEnc, totpSecretContext(user.id)), input.code, { lastUsedStep: user.totpLastStep })
         : null;
       if (step === null) throw new AppError("VALIDATION", "mfa.invalidCode", { code: ["mfa.invalidCode"] });
-      await ctx.tx.user.update({ where: { id: user.id }, data: { totpLastStep: step } });
+      // Compare-and-set so a code cannot be spent twice by concurrent requests.
+      const spent = await ctx.tx.user.updateMany({ where: { id: user.id, totpLastStep: user.totpLastStep }, data: { totpLastStep: step } });
+      if (spent.count !== 1) throw new AppError("VALIDATION", "mfa.invalidCode", { code: ["mfa.invalidCode"] });
     }
     await ctx.tx.session.update({ where: { id: ctx.auth.sessionId }, data: { stepUpAt: new Date() } });
     await audit(ctx, "auth.stepup", "session", ctx.auth.sessionId);
