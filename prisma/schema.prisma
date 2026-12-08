@@ -1,0 +1,316 @@
+// SiteLedger ERP — Phase 0 schema (foundation only: no accounting tables).
+// Conventions: UUIDv7 ids, snake_case tables/columns, timestamptz for events.
+// Tenant tables carry organization_id and are protected by PostgreSQL row-level
+// security (see the RLS migration). The application connects as a non-owner role.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Platform (not tenant-scoped) ─────────────────────────
+
+model User {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  email              String    @unique // stored lower-case
+  name               String
+  phone              String?   @unique
+  passwordHash       String    @map("password_hash")
+  passwordChangedAt  DateTime  @default(now()) @map("password_changed_at") @db.Timestamptz(3)
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  totpSecretEnc      String?   @map("totp_secret_enc") // AES-256-GCM, see lib/security/crypto
+  totpEnabledAt      DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  totpLastStep       BigInt?   @map("totp_last_step") // replay protection
+  recoveryCodeHashes String[]  @default([]) @map("recovery_code_hashes")
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  locale             String    @default("en")
+  isActive           Boolean   @default(true) @map("is_active")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships     Membership[]
+  sessions        Session[]
+  loginChallenges LoginChallenge[]
+  preferences     UserPreference[]
+
+  @@map("user")
+}
+
+model Session {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  activeOrgId    String?   @map("active_org_id") @db.Uuid
+  mfaVerified    Boolean   @default(false) @map("mfa_verified")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  stepUpAt       DateTime? @map("step_up_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason  String?   @map("revoked_reason")
+  ip             String?
+  userAgent      String?   @map("user_agent")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("session")
+}
+
+/// Short-lived token issued after a correct password, consumed by the sign-in step
+/// (with a TOTP / recovery code when the user has 2FA enabled).
+model LoginChallenge {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  mfaRequired Boolean   @map("mfa_required")
+  attempts    Int       @default(0)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt  DateTime? @map("consumed_at") @db.Timestamptz(3)
+  ip          String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("login_challenge")
+}
+
+model RateLimitBucket {
+  key         String
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@map("rate_limit_bucket")
+}
+
+/// Operational runs: backups, restore tests, audit-chain verification, cleanups.
+model OpsRun {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  kind       String // BACKUP | RESTORE_TEST | AUDIT_VERIFY | CLEANUP
+  status     String // RUNNING | SUCCESS | FAILED
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  details    Json?
+
+  @@index([kind, startedAt])
+  @@map("ops_run")
+}
+
+// ───────────────────────── Tenant: organization & access ─────────────────────────
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Organization {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  slug             String             @unique
+  name             String
+  nameGu           String?            @map("name_gu")
+  defaultLocale    String             @default("en") @map("default_locale")
+  timezone         String             @default("Asia/Kolkata")
+  logoAttachmentId String?            @map("logo_attachment_id") @db.Uuid
+  status           OrganizationStatus @default(ACTIVE)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+  roles       Role[]
+  sites       Site[]
+  attachments Attachment[]
+  policies    PolicySetting[]
+
+  @@map("organization")
+}
+
+model Membership {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  allSites       Boolean  @default(false) @map("all_sites")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roles        MembershipRole[]
+  sites        MembershipSite[]
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("membership")
+}
+
+model Role {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  key            String
+  name           String
+  nameGu         String?  @map("name_gu")
+  isSystem       Boolean  @default(false) @map("is_system")
+  requiresMfa    Boolean  @default(false) @map("requires_mfa")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  permissions  RolePermission[]
+  memberships  MembershipRole[]
+
+  @@unique([organizationId, key])
+  @@map("role")
+}
+
+model RolePermission {
+  organizationId String @map("organization_id") @db.Uuid
+  roleId         String @map("role_id") @db.Uuid
+  permission     String
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permission])
+  @@index([organizationId])
+  @@map("role_permission")
+}
+
+model MembershipRole {
+  organizationId String @map("organization_id") @db.Uuid
+  membershipId   String @map("membership_id") @db.Uuid
+  roleId         String @map("role_id") @db.Uuid
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([membershipId, roleId])
+  @@index([organizationId])
+  @@map("membership_role")
+}
+
+enum SiteStatus {
+  UPCOMING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CLOSED
+}
+
+/// Minimal site record for site-level authorization. Extended in Phase 2.
+model Site {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  code           String
+  name           String
+  status         SiteStatus @default(UPCOMING)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      MembershipSite[]
+
+  @@unique([organizationId, code])
+  @@map("site")
+}
+
+model MembershipSite {
+  organizationId String @map("organization_id") @db.Uuid
+  membershipId   String @map("membership_id") @db.Uuid
+  siteId         String @map("site_id") @db.Uuid
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  site       Site       @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@id([membershipId, siteId])
+  @@index([organizationId])
+  @@map("membership_site")
+}
+
+// ───────────────────────── Tenant: configuration, files, preferences ─────────────────────────
+
+/// Effective-dated organization policies (validated by the policy registry in code).
+model PolicySetting {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  key            String
+  value          Json
+  effectiveFrom  DateTime  @map("effective_from") @db.Date
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(3)
+  changedById    String    @map("changed_by_id") @db.Uuid
+  reason         String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, key, effectiveFrom])
+  @@map("policy_setting")
+}
+
+model Attachment {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  purpose        String
+  storageKey     String    @unique @map("storage_key")
+  fileName       String    @map("file_name")
+  mime           String
+  size           Int
+  sha256         String
+  ownerType      String?   @map("owner_type")
+  ownerId        String?   @map("owner_id")
+  uploadedById   String    @map("uploaded_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, ownerType, ownerId])
+  @@map("attachment")
+}
+
+model UserPreference {
+  userId    String   @map("user_id") @db.Uuid
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@map("user_preference")
+}
+
+// ───────────────────────── Audit (append-only, hash-chained) ─────────────────────────
+
+/// Rows are written only through the SQL function audit_append(), which computes the
+/// hash chain. The application role has no UPDATE/DELETE rights; a trigger blocks both.
+model AuditLog {
+  id             BigInt   @id @default(autoincrement())
+  chainKey       String   @map("chain_key") // organization id, or 'platform'
+  seq            BigInt
+  organizationId String?  @map("organization_id") @db.Uuid
+  at             DateTime @default(now()) @db.Timestamptz(6)
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  action         String
+  entity         String
+  entityId       String?  @map("entity_id")
+  before         Json?
+  after          Json?
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  requestId      String?  @map("request_id")
+  prevHash       String   @map("prev_hash")
+  hash           String
+
+  @@unique([chainKey, seq])
+  @@index([organizationId, at])
+  @@index([organizationId, entity, entityId])
+  @@index([actorUserId, at])
+  @@map("audit_log")
+}

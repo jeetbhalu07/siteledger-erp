@@ -45,3 +45,9 @@ npm-debug.log*
 
 # Claude local settings
 .claude/settings.local.json
+
+# Generated / local runtime data
+src/generated/
+storage/
+.secrets/
+/AGENTS.md.bak
