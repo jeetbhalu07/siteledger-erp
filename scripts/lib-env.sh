@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared helpers for ops scripts. Reads single values from .env without executing it.
 envval() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
 need() { command -v "$1" >/dev/null || { echo "Missing required tool: $1" >&2; exit 1; }; }

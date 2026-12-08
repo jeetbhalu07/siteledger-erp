@@ -28,7 +28,7 @@ ADMIN_URL=$(with_db "$OWNER_URL" postgres)
 APP_ROLE=$(sed -E 's#^[a-z]+://([^:]+):.*#\1#' <<<"${DATABASE_URL:-$(envval DATABASE_URL)}")
 OWNER_ROLE=$(sed -E 's#^[a-z]+://([^:]+):.*#\1#' <<<"$OWNER_URL")
 
-if psql "$ADMIN_URL" -tAc "SELECT 1 FROM pg_database WHERE datname = '$TARGET'" | grep -q 1; then
+if [[ "$(psql "$ADMIN_URL" -tAc "SELECT 1 FROM pg_database WHERE datname = '$TARGET'")" == "1" ]]; then
   echo "Database $TARGET already exists — refusing to overwrite. Choose a new name." >&2; exit 1
 fi
 if [[ -f "${BACKUP%.dump.age}.sha256" ]]; then

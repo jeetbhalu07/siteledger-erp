@@ -55,9 +55,13 @@ jobs:
             -v owner_pw="$OWNER_PW" -v app_pw="$APP_PW" -f scripts/db/bootstrap-roles.sql
           psql -h localhost -U postgres -d postgres -c "CREATE DATABASE siteledger_test OWNER siteledger_owner TEMPLATE template0"
       - run: npm run lint
+      - name: Shell scripts
+        run: shellcheck -S warning scripts/*.sh scripts/db/*.sh .githooks/pre-commit docker/postgres/init-roles.sh
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:integration
+      - name: Migrations applied and database structure verified (RLS, grants, UTC, audit chains)
+        run: npx tsx --conditions=react-server scripts/verify-db.ts "$TEST_MIGRATION_DATABASE_URL"
       - run: npm run build
       - run: npm run test:e2e
       - run: npm run audit:check
@@ -68,11 +72,18 @@ jobs:
   images:
     runs-on: ubuntu-latest
     needs: verify
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --target app -t siteledger-app:ci .
-      - run: docker build --target worker -t siteledger-worker:ci .
+      - uses: docker/setup-buildx-action@v3
+      - name: Build images (BuildKit)
+        run: |
+          docker buildx build --load --target app -t siteledger-app:ci .
+          docker buildx build --load --target worker -t siteledger-worker:ci .
+      - run: docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep siteledger
       - uses: aquasecurity/trivy-action@0.28.0
         with: { image-ref: "siteledger-app:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
       - uses: aquasecurity/trivy-action@0.28.0
         with: { image-ref: "siteledger-worker:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
+      - name: Full-stack container smoke test
+        run: scripts/smoke-stack.sh

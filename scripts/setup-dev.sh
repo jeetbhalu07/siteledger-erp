@@ -32,7 +32,7 @@ $PSQL_SUPER -v ON_ERROR_STOP=1 -d postgres \
   -v owner_pw="$OWNER_PW" -v app_pw="$APP_PW" -f scripts/db/bootstrap-roles.sql
 
 for db in siteledger siteledger_test; do
-  if ! $PSQL_SUPER -d postgres -tAc "select 1 from pg_database where datname='$db'" | grep -q 1; then
+  if [[ "$($PSQL_SUPER -d postgres -tAc "select 1 from pg_database where datname='$db'")" != "1" ]]; then
     $PSQL_SUPER -d postgres -c "CREATE DATABASE $db OWNER siteledger_owner ENCODING 'UTF8' TEMPLATE template0"
   fi
   $PSQL_SUPER -d "$db" -c "REVOKE ALL ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA public TO siteledger_app;" >/dev/null
