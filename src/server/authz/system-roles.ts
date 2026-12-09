@@ -14,6 +14,12 @@ export type SystemRoleTemplate = {
   permissions: readonly Permission[];
 };
 
+/** Phase 1 ledger permissions of the Accountant: daily accounting, not business decisions or import approval. */
+const ACCOUNTANT_LEDGER: readonly Permission[] = [
+  "coa.read", "coa.manage", "cashbank.manage", "voucher.read", "voucher.create", "voucher.approve", "voucher.post",
+  "voucher.reverse", "period.manage", "import.run", "reports.finance.read",
+];
+
 export const SYSTEM_ROLES: readonly SystemRoleTemplate[] = [
   { key: "super_admin", name: "Super Admin", nameGu: "સુપર એડમિન", requiresMfa: true, allSites: true, permissions: ALL_PERMISSIONS },
   {
@@ -22,9 +28,9 @@ export const SYSTEM_ROLES: readonly SystemRoleTemplate[] = [
   },
   {
     key: "accountant", name: "Accountant", nameGu: "એકાઉન્ટન્ટ", requiresMfa: true, allSites: true,
-    permissions: ["users.read", "roles.read", "audit.read", "files.upload", "files.read", "ui.advanced"],
+    permissions: ["users.read", "roles.read", "audit.read", "files.upload", "files.read", "ui.advanced", ...ACCOUNTANT_LEDGER],
   },
   { key: "site_supervisor", name: "Site Supervisor", nameGu: "સાઇટ સુપરવાઇઝર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read"] },
-  { key: "data_entry", name: "Data Entry Operator", nameGu: "ડેટા એન્ટ્રી ઓપરેટર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read"] },
+  { key: "data_entry", name: "Data Entry Operator", nameGu: "ડેટા એન્ટ્રી ઓપરેટર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read", "voucher.read", "voucher.create"] },
   { key: "read_only", name: "Read-only User", nameGu: "ફક્ત જોવા માટે", requiresMfa: false, allSites: false, permissions: ["files.read"] },
 ];

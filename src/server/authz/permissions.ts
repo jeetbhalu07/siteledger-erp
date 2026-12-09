@@ -14,6 +14,20 @@ export const PERMISSIONS = {
   "files.upload": { group: "files" },
   "files.read": { group: "files" },
   "ui.advanced": { group: "interface" },
+  "business.setup": { group: "accounting" },
+  "accounting.policy.manage": { group: "accounting" },
+  "coa.read": { group: "accounting" },
+  "coa.manage": { group: "accounting" },
+  "cashbank.manage": { group: "accounting" },
+  "voucher.read": { group: "accounting" },
+  "voucher.create": { group: "accounting" },
+  "voucher.approve": { group: "accounting" },
+  "voucher.post": { group: "accounting" },
+  "voucher.reverse": { group: "accounting" },
+  "period.manage": { group: "accounting" },
+  "import.run": { group: "accounting" },
+  "import.approve": { group: "accounting" },
+  "reports.finance.read": { group: "accounting" },
 } as const satisfies Record<string, { group: string }>;
 
 export type Permission = keyof typeof PERMISSIONS;
