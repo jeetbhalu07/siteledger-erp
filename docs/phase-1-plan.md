@@ -12,6 +12,12 @@ Decision dependencies: `docs/phase-1-decision-gate.md`.
   - `PolicySetting` (effective-dated, `lockedAt`), `Attachment`, `Site`, `Organization`.
 - Phase 0 has no ledger tables. Phase 1 adds them.
 
+### 0.1 Branch dependency on PR #2 (sign-off docs)
+- `phase-1/accounting-engine` was branched from `phase-0/signoff-docs` (commit `9aa0fce`, PR #2, documentation only), so Phase 1 docs build on the sign-off record without conflicts.
+- **If PR #2 is merged first** (expected): merge `main` into `phase-1/accounting-engine` (a normal merge, no rebase or force-push). The Phase 1 PR diff against `main` then contains only Phase 1 commits.
+- **If PR #2 is closed unmerged:** revert `9aa0fce` on the Phase 1 branch (or re-apply only the docs the owner keeps) before opening the Phase 1 PR, so it contains only intended Phase 1 changes.
+- **The Phase 1 PR is not opened while PR #2 is unresolved.** In the meantime CI runs on every push to the branch (`phase-*/**`).
+
 ## 1. Reconciliation of the brief with the approved architecture
 | Brief | Approved architecture (binding) | Resolution |
 |---|---|---|

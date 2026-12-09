@@ -166,6 +166,11 @@ describe("acceptance scenarios (synthetic test policies)", () => {
     const again = await post(actorA, input);
     expect(again).toEqual({ ...first, replayed: true });
     await expectAppError(post(actorA, { idempotencyKey: k, lines: [line(acc.cash!, "dr", "11"), line(acc.income!, "cr", "11")] }), "ledger_idempotency_mismatch");
+    // Equivalent request (explicit nulls, "10" vs "10.00") is the same request.
+    const same = await post(actorA, { idempotencyKey: k, narration: null, source: null,
+      lines: [{ accountId: acc.cash!, debit: "10.00", credit: "0", siteId: null }, { accountId: acc.income!, credit: "10", narration: null }] });
+    expect(same.id).toBe(first.id);
+    await expectAppError(post(actorA, { idempotencyKey: k, narration: "different", lines: input.lines }), "ledger_idempotency_mismatch");
     // Concurrent duplicates: exactly one entry.
     const k2 = key();
     const results = await Promise.all(Array.from({ length: 5 }, () => post(actorA, { idempotencyKey: k2, lines: input.lines })));
@@ -230,6 +235,34 @@ describe("acceptance scenarios (synthetic test policies)", () => {
     await post(actorA, { entryDate: "2026-06-15", lines: [line(acc.cash!, "dr", "1"), line(acc.income!, "cr", "1")] });
     const audit = await ownerDb.auditLog.findMany({ where: { organizationId: actorA.orgId, entityId: june.id }, orderBy: { seq: "asc" } });
     expect(audit.map((r) => r.action)).toEqual(["ledger.period.lock", "ledger.period.reopen"]);
+  });
+});
+
+describe("period locking race", () => {
+  it("a lock waits for an in-flight posting, and later postings are rejected", async () => {
+    const aug = await tx(actorA, (t) => t.accountingPeriod.findFirstOrThrow({ where: { periodNo: 5 } }));
+    let posted = false;
+    const posting = tx(actorA, async (t) => {
+      const r = await postEntry(t, actorA, { entryDate: "2026-08-10", voucherType: "JOURNAL", intent: "MANUAL_JOURNAL", affectsPnl: true,
+        idempotencyKey: key(), lines: [line(acc.cash!, "dr", "3"), line(acc.income!, "cr", "3")] });
+      await t.$executeRaw`SELECT pg_sleep(0.4)`; // hold the period share lock
+      posted = true;
+      return r;
+    });
+    await new Promise((r) => setTimeout(r, 100));
+    const locking = tx(actorA, (t) => setPeriodStatus(t, actorA, { periodId: aug.id, status: "LOCKED", reason: "race test" }));
+    const [p] = await Promise.all([posting, locking]);
+    expect(posted).toBe(true);
+    const e = await tx(actorA, (t) => t.journalEntry.findUniqueOrThrow({ where: { id: p.id } }));
+    expect(e.periodId).toBe(aug.id); // committed before the lock took effect
+    await expectAppError(post(actorA, { entryDate: "2026-08-11", lines: [line(acc.cash!, "dr", "1"), line(acc.income!, "cr", "1")] }), "ledger_period_locked");
+  });
+});
+
+describe("authorized P&L adjustments are not blocked by the transfer guard", () => {
+  it("an adjustment intent that affects P&L may move an expense to an owner or capital account", async () => {
+    // e.g. an accountant reclassifies an owner-borne cost: allowed because the intent declares affectsPnl.
+    await post(actorA, { intent: "ADJUSTMENT", affectsPnl: true, lines: [line(acc.ownerPayable!, "dr", "50"), line(acc.siteExpense!, "cr", "50")] });
   });
 });
 

@@ -52,12 +52,13 @@ export async function createFiscalYear(tx: Tx, actor: Actor, input: { startYear:
 }
 
 export async function setPeriodStatus(tx: Tx, actor: Actor, input: { periodId: string; status: "OPEN" | "LOCKED"; reason: string }) {
+  // Row lock first: a lock waits for in-flight postings into this period to commit (they hold FOR SHARE),
+  // and the status read below is then current.
+  await tx.$queryRaw`SELECT id FROM accounting_period WHERE organization_id = ${actor.orgId}::uuid AND id = ${input.periodId}::uuid FOR UPDATE`;
   const p = await tx.accountingPeriod.findFirst({ where: { id: input.periodId, organizationId: actor.orgId }, include: { fiscalYear: true } });
   if (!p) throw new AppError("NOT_FOUND");
   if (p.status === input.status) return p;
   if (input.status === "OPEN" && p.fiscalYear.status === "CLOSED") throw new AppError("CONFLICT", "ledger_fy_closed");
-  // Row lock: a lock waits for in-flight postings into this period to commit (they hold FOR SHARE).
-  await tx.$queryRaw`SELECT id FROM accounting_period WHERE id = ${p.id}::uuid FOR UPDATE`;
   const updated = await tx.accountingPeriod.update({
     where: { id: p.id },
     data: input.status === "LOCKED"
@@ -173,7 +174,13 @@ export async function postEntry(tx: Tx, actor: Actor, raw: PostEntryInput, opts:
   if (!check.ok) throw new AppError("VALIDATION", check.code);
 
   const bookId = opts.bookId ?? (await ensureBusinessBook(tx, actor.orgId)).id;
-  const hash = requestHash({ ...input, lines, bookId });
+  // Canonical fingerprint: every field explicit (absent = null), amounts normalized to paise,
+  // fixed key order — so equivalent requests hash equally and any material difference does not.
+  const hash = requestHash([
+    "post/v1", bookId, input.entryDate, input.voucherType, input.intent, input.affectsPnl, input.narration ?? null,
+    input.source ? [input.source.type, input.source.id] : null, input.templateVersion ?? null, input.approvedById ?? null,
+    lines.map((l) => [l.accountId, l.debit, l.credit, l.siteId, l.narration]),
+  ]);
   await lockKey(tx, actor.orgId, input.idempotencyKey);
   const replay = await findReplay(tx, actor.orgId, input.idempotencyKey, hash);
   if (replay) return replay;
@@ -200,7 +207,7 @@ export async function reverseEntry(
   tx: Tx, actor: Actor, input: { entryId: string; reversalDate: string; reason: string; idempotencyKey: string },
 ): Promise<PostedEntry> {
   if (input.reason.trim().length < 3) throw new AppError("VALIDATION", "ledger_reason_required");
-  const hash = requestHash({ op: "reverse", ...input });
+  const hash = requestHash(["reverse/v1", input.entryId, input.reversalDate, input.reason.trim()]);
   await lockKey(tx, actor.orgId, input.idempotencyKey);
   const replay = await findReplay(tx, actor.orgId, input.idempotencyKey, hash);
   if (replay) return replay;
