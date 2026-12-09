@@ -45,6 +45,10 @@ check "unauthenticated upload rejected"  "$(curl -sk -o /dev/null -w '%{http_cod
 check "app runs as non-root"             "$(C exec -T app id -un)" node
 check "worker runs as non-root"          "$(C exec -T worker id -un)" node
 check "app root filesystem read-only"    "$(C exec -T app sh -c 'touch /app/x 2>/dev/null && echo writable || echo ro')" ro
+NOPM='for b in npm npx corepack yarn; do command -v "$b"; done; echo none'
+check "app image has no package managers"    "$(C exec -T app sh -c "$NOPM")" none
+check "worker image has no package managers" "$(C exec -T worker sh -c "$NOPM")" none
+check "tools image has no package managers"  "$(C run --rm --no-deps -T --entrypoint sh migrate -c "$NOPM")" none
 check "database port not published"      "$(docker port siteledger-smoke-db-1 | wc -l | tr -d ' ')" 0
 LAST=""; for _ in $(seq 1 25); do LAST=$(curl -sk -o /dev/null -w '%{http_code}' -X POST -H "Origin: $B" $B/en/login); done
 check "sign-in POSTs rate-limited"       "$LAST" 429

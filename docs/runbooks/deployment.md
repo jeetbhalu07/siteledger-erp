@@ -13,6 +13,10 @@ Status (2026-12-08): stack implemented and smoke-tested locally with a self-sign
 | `worker` | target `worker` (single bundle, 245 MB) | pg-boss jobs (audit chain verification 02:30 IST, cleanup 03:00 IST) |
 | `nginx` | `nginx:1.27-alpine` | only published service (80 → 443 redirect, TLS 1.2/1.3, HSTS, rate limits, body limits) |
 
+Runtime images (`app`, `worker`, `tools`) contain no npm/npx/corepack/yarn: the npm CLI bundled with the Node.js base
+image carries its own vulnerable dependencies and is not needed at runtime. In the `tools` image the project's CLIs are on
+`PATH` (`prisma`, `tsx`), e.g. `prisma migrate deploy`, `prisma db seed`.
+
 Volumes: `db-data`, `app-storage` (encrypted files), `app-cache`. Networks: `internal` (no outside access), `public` (Nginx only).
 
 ## First deployment
@@ -28,7 +32,7 @@ curl -fsS https://<domain>/api/health        # {"status":"ok","database":true,"s
 # create the first organization and Super Admin (temporary password; must be changed + 2FA at first sign-in)
 docker compose -f docker/compose.prod.yml --env-file docker/.env.production run --rm \
   -e SEED_ORG_NAME="…" -e SEED_ORG_SLUG=… -e SEED_ADMIN_NAME="…" -e SEED_ADMIN_EMAIL=… -e SEED_ADMIN_PASSWORD="…" \
-  migrate npm run db:seed
+  migrate prisma db seed
 ```
 
 Keep a copy of `docker/.env.production` (especially `ENCRYPTION_KEY` — files and 2FA secrets cannot be decrypted without it)

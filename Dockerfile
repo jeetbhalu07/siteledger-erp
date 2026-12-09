@@ -11,6 +11,17 @@ RUN apk add --no-cache libc6-compat
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# ── runtime base: the Node.js image minus its bundled package managers ──
+# npm, npx, corepack and yarn are build tools. The npm CLI bundled in the base image carries its own
+# vulnerable dependencies (e.g. tar, cross-spawn; Trivy, CI 2026-12-09), and nothing at runtime needs it.
+FROM ${NODE_IMAGE} AS runtime
+RUN apk add --no-cache libc6-compat \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+
 # ── all dependencies (build + tools) ──
 FROM base AS deps
 COPY package.json package-lock.json ./
@@ -24,19 +35,24 @@ ENV NODE_ENV=production
 RUN mkdir -p public && npm run build
 
 # ── one-shot tools (migrate / jobs:setup / seed) ──
+# Same package-manager removal as the runtime base; the project's own CLIs (prisma, tsx) run from node_modules/.bin.
 FROM build AS tools
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
+ENV PATH=/app/node_modules/.bin:$PATH
 USER node
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run jobs:setup"]
+CMD ["sh", "-c", "prisma migrate deploy && tsx --conditions=react-server scripts/jobs-setup.ts"]
 
 # ── background worker (single self-contained bundle, no node_modules) ──
-FROM base AS worker
+FROM runtime AS worker
 ENV NODE_ENV=production SERVICE_NAME=worker
 COPY --from=build /app/dist/worker.mjs ./dist/worker.mjs
 USER node
 CMD ["node", "--conditions=react-server", "dist/worker.mjs"]
 
 # ── web application ──
-FROM base AS app
+FROM runtime AS app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build /app/public ./public
 COPY --from=build /app/.next/standalone ./
