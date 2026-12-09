@@ -61,7 +61,6 @@ async function Content({ locale }: { locale: Locale }) {
           </ul>
         </section>
       ) : null}
-      <p className="text-xs text-muted-foreground">{t("scopeNote")}</p>
     </div>
   );
 }

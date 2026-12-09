@@ -36,6 +36,11 @@ Files are read today as CSV and the first sheet of XLSX. Google Sheets, Tally an
 
 Batches are kept forever (no delete). Committed, cancelled and **archived** batches are frozen. Archiving keeps records that cannot or should not be posted (for example history already covered by opening balances) in a clearly identified state, with a reason.
 
+## Screens (advanced view, ADR-0032)
+- **Old records** (`/imports`, `import.run`): register a source, download a CSV template, upload CSV/XLSX (`/api/imports/upload`: same-origin, 2 MB, 5000 rows, content sniffing; formulas and macros never run), or **type rows** (`/imports/manual`) with a per-row source reference and the extraction method.
+- **Batch** (`/imports/[id]`): summary (rows, OK, problems, duplicates, possible duplicates, totals and balance), provenance (source, method, SHA-256, who added / checked / approved / recorded), column mapping editor (saving re-checks every row), rows filtered by status with each problem in words, and a problems CSV.
+- **Steps:** mark checked (typed/AI rows) → approve (`import.approve`, duplicate acknowledgement) → record opening balances (`import.approve` + `voucher.post` + step-up; shown only when G6 allows it, otherwise the reason is shown) · cancel · keep for reference (reason).
+
 ## Strategies (kept available; none chosen)
 - **Full history:** every past transaction posted. Historical commit is not implemented yet and stays disabled until a real source has been reviewed.
 - **Opening balances at an approved cutover:** implemented behind G6.

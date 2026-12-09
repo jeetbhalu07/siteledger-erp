@@ -4,6 +4,41 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-09 — Session 8: Phase 1 accounting screens (independent Phase 1 work complete)
+
+**Done** (branch `phase-1/accounting-engine`, depends on PR #2 `phase-0/signoff-docs`)
+- Screens, all reading figures from the metric registry and writing through `src/features/accounting/actions.ts` (`defineAction`):
+  - `/entries`: list, quick entry, detail, edit, approval, record, send back, cancel, undo with step-up;
+  - `/accounts`: tree, add/change, on/off, history;
+  - `/money`: ledger-derived balances, add account, statements;
+  - `/reports`: cash book, bank book, entry register, month status; advanced: trial balance, general ledger, journal register, opening check, reconciliation checks;
+  - `/periods`: lock, reopen with reason + step-up, history;
+  - `/imports` (advanced): sources, upload, typed rows, batch review, mapping, approve, archive.
+- Duplicate submits: `voucher.client_key` + unique index (migration `20261210090000_voucher_client_key`).
+- Routes:
+  - `/api/export/[report]` (CSV: permission, rate limit, audit, formula guard, BOM);
+  - `/api/imports/upload` (same-origin, limits, content sniffing).
+- Message namespaces `acct.*` and `imports.*` hold accounting terms and are advanced-only; the vocabulary test exempts them.
+- `npm run verify:ledger` (8 read-only invariants), also run in CI after the integration tests.
+- Tests:
+  - unit 49;
+  - integration 380 (new `phase1-accounting.test.ts`, +120 matrix rows);
+  - E2E: new `phase1-accounting.spec.ts` (5 journeys) on a synthetic "Demo Builders (test)" org seeded in `seed-e2e.ts`, which is activated with fixture policies only.
+- Docs: ADR-0032; doc 05/10/11; migration-foundation; test report; PROGRESS; `docs/PHASE-1-COMPLETION-REPORT.md` (includes the read-only storage audit).
+
+**Not done / gated (unchanged)**
+- Gates G1/G2/G3/G4/G6 are closed. The contractor's organization stays undecided and must not be activated.
+- Templates are not CA-reviewed.
+- Not done: a manual accessibility pass, and an owner usability check of the quick-entry time.
+- PR #2 is still open. The Phase 1 PR has not been opened, and Phase 0 owner acceptance is not recorded.
+
+**Next steps**
+1. Owner: review the screens (`docs/screenshots/phase-1/`, or run locally); answer Q1–Q10 (`docs/phase-1-questionnaire-gu.md`).
+2. After PR #2 is approved and merged: open the Phase 1 PR from `phase-1/accounting-engine`, CI green, owner approval.
+3. Phase 2 (sites, quick entry, Rojmel) only after Phase 1 approval.
+
+---
+
 ## 2026-12-09 — Session 7: Business requirements update (undecided structure/GST, multiple owners, mixed sources)
 
 **Input** (owner, 2026-12-09):

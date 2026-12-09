@@ -7,7 +7,7 @@ Last updated: 2026-12-09
 |------|------|--------|-----------|--------|---------|
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
 | 0 | Foundation | ✅ Technically complete — merged into `main` (PR #1, `89e6dc8`), CI green on `main` | — | phase-0/foundation (merged) | ⏳ Owner acceptance pending manual review |
-| 1 | Configuration & ledger core | 🔨 Started 2026-12-09 — policy-neutral work only; gates G1/G3/G4/G6 closed (`docs/phase-1-decision-gate.md`) | C-1, C-3, C-4, C-6 (gated items only) | phase-1/accounting-engine | — |
+| 1 | Configuration & ledger core | ✅ Technically complete 2026-12-09 (independent work) — real activation blocked by gates G1/G3/G4/G6 (`docs/PHASE-1-COMPLETION-REPORT.md`) | C-1, C-3, C-4, C-6 (activation only) | phase-1/accounting-engine (depends on PR #2) | ⏳ Owner review; CA review of templates |
 | 2 | Sites, quick entry & Rojmel | ⏸ | C-7 (staging) | — | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
 | 4 | Labour | ⏸ | C-5 | — | — |
@@ -72,15 +72,15 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 ## Phase 1 — Core accounting engine & configurable business setup
 Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [x] M1 Baseline review and accounting decision gate (plan, matrix, 10 Gujarati questions)
-- [ ] M2 Configurable business setup — *backend + 9-step resumable wizard at `/settings/business` done ("not decided yet" for business type and GST, draft stakeholders, CA-approval record, activation with step-up); E2E `phase1.spec.ts`. Open: real values (Q1–Q3 unresolved)*
-- [ ] M3 Chart of accounts — mechanism (real-org provisioning 🛑 G1) — *backend done; creation + CA-approval record in the wizard; account list management page pending*
+- [x] M2 Configurable business setup — backend + 9-step resumable wizard at `/settings/business` ("not decided yet" for business type and GST, draft stakeholders, CA-approval record, activation with step-up); E2E `phase1.spec.ts`. *Awaiting owner: real values (Q1–Q3)*
+- [x] M3 Chart of accounts — mechanism + `/accounts` (tree, search/filters, add/change, on/off, protected built-in and mapped accounts, history). *Real-org provisioning 🛑 G1; templates awaiting CA review*
 - [x] M4 Financial years and periods — engine + DB guards (lock/reopen audited); UI and permissions in M10/M11
 - [x] M5 Central journal and posting engine — `src/modules/ledger`, migrations `20261209120000_ledger_core` + `…120100_ledger_request_hash`, ADR-0028; 21 integration + 7 unit tests (scenarios A–K)
-- [ ] M6 Voucher management (owner intents 🛑 G1/G3) — *backend done (intents incl. owner reimbursement, lifecycle, approval, reverse; owner entries need confirmed stakeholders); UI pending*
-- [ ] M7 Cash and bank management — *backend done; add cash/bank in the wizard; balances page pending*
-- [ ] M8 Opening balances and migration foundation (activation 🛑 G6) — *source-independent staging done (sources, provenance, manual/transcribed/AI rows with review, cross-source duplicate flags, archive, overlap guard, G6-gated opening commit; `docs/migration-foundation.md`, ADR-0031); source registration in the wizard; upload/review UI pending*
-- [ ] M9 Foundational financial reports — *metric functions done (`metrics/ledger.ts`, owner-wise `metrics/owners.ts`); pages and export pending*
-- [ ] M10 Permissions and security review
-- [ ] M11 UI/UX and localization review
-- [ ] M12 Automated testing and CI verification
-- [ ] M13 Documentation and Phase 1 completion report
+- [x] M6 Voucher management — `/entries` (quick entry, drafts, approval, record, send back, cancel, undo with step-up, history, filters, advanced lines, duplicate-submit key). *Owner intents 🛑 G1/G3*
+- [x] M7 Cash and bank management — `/money` (ledger-derived balances as on a date, add account, statements, transfers; bank details only for `cashbank.manage`)
+- [x] M8 Opening balances and migration foundation — staging + `/imports` (upload with content sniffing, typed rows, mapping, row review, approve, archive, problems CSV). *Recording opening balances 🛑 G6*
+- [x] M9 Foundational financial reports — `/reports` (cash book, bank book, entry register, month status; advanced: trial balance, general ledger, journal register, opening check, reconciliation checks) + audited CSV export; `npm run verify:ledger` (also in CI)
+- [x] M10 Permissions and security review — 20 new actions in the authz matrix (267 tests); doc 11 table; site scope, step-up, export/upload hardening tested
+- [x] M11 UI/UX and localization review — en/gu parity, simple-mode vocabulary scan (`acct.*`/`imports.*` advanced-only), 360/1280 × light/dark screenshots, no horizontal overflow
+- [x] M12 Automated testing and CI verification — see `docs/testing/phase-1-test-report.md`
+- [x] M13 Documentation and Phase 1 completion report — `docs/PHASE-1-COMPLETION-REPORT.md`, ADR-0032

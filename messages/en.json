@@ -942,7 +942,6 @@
     "title": "Reports",
     "intro": "Built only from recorded entries. Drafts and entries waiting for approval are left out.",
     "notActive": "Accounting is not switched on yet, so these reports are empty.",
-    "scopeNote": "Site profit, tax and GST reports come in later phases.",
     "report_cash_book": "Cash book",
     "reportDesc_cash_book": "Money in and out of each cash account, with the balance.",
     "report_bank_book": "Bank book",

@@ -33,5 +33,6 @@
 | [0029](0029-configurable-business-setup-and-activation-gate.md) | Configurable business setup, policy registry, "not decided yet" states, activation gate | Accepted |
 | [0030](0030-stakeholder-model.md) | Stakeholder model: drafts, independent ownership fields, ledger-only balances | Accepted |
 | [0031](0031-migration-staging-and-provenance.md) | Source-independent migration staging with provenance | Accepted |
+| [0032](0032-phase-1-accounting-screens.md) | Phase 1 accounting screens: plain-words UI, duplicate-submit keys, audited exports, upload route | Accepted |
 
 New ADRs: copy the format, next number, add to this table. Superseded ADRs keep their file with status `Superseded by ADR-xxxx`.

@@ -33,6 +33,15 @@ Mode is a per-user preference; the permission `ui.advanced` decides whether the 
 - Duplicate guard and approval rule run on save. If the entry needs approval, the user sees "Sent to owner for approval".
 - The draft is saved to IndexedDB on each keystroke, and submissions are queued when offline (with an idempotency key).
 
+> **Phase 1 as built (2026-12-09, ADR-0032).** The "+" sheet offers Money in, Money out and Move money (for `voucher.create`); they open `/entries/new?intent=…`.
+> - Required fields: amount (focused, numeric keypad), where the money went in or came out (defaults to the last cash/bank account used), and what it was for. The date defaults to today.
+> - Optional fields: from/to whom, site, reference, note.
+> - A plain-language sentence confirms the entry before saving ("₹1,200.50 paid from Cash – office for Site miscellaneous.").
+> - "Record" follows the approval policy and becomes "Send for approval" when approval is on. Users who cannot record see only "Save draft", with the reason.
+> - A per-form key prevents double submits. After saving, the form clears for the next entry and keeps the date and the money account.
+> - Category chips, the site default, the offline queue, photo capture and the undo toast are Phase 2 (Rojmel/quick entry).
+> - The 10–15 s target has **not** been measured with real users yet (see §6).
+
 ### One-click attendance
 Site → date (today) → list of yesterday's workers, all pre-marked Present → tap a worker to cycle Present → Half → Absent; long-press for OT hours → **Save**. Running total of workers and today's labour cost shown. "Add worker" quick-register inline. Conflict badge if a worker is already marked at another site today.
 
@@ -66,6 +75,8 @@ Home shows "Recent (mine)" with ⭐ repeat; pinned categories; "Same as yesterda
 ├─ clients  /leads /quotations /contracts /invoices /receipts /follow-ups /[id]
 ├─ vendors  /suppliers /contractors /[id] /agreements /bills /payments
 ├─ machinery /equipment /allocations /costs
+│  Phase 1 as built: /entries [/new /[id] /[id]/edit] · /money · /accounts [/[id]] · /reports [/cash-book /bank-book
+│  /register /periods; advanced: /trial-balance /general-ledger /journal /opening] · /periods · /imports [/manual /[id]] (advanced)
 ├─ accounts (Advanced) /vouchers /cash-book /bank-book /ledger /trial-balance /receivables /payables
 │                      /bank-reconciliation /gst /tds /wip-adjustments /statements/{income,balance-sheet,cash-flow} /periods
 ├─ reports  catalogue → builder (period × dimension × metrics) → view / print / PDF / Excel

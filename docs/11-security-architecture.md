@@ -50,7 +50,25 @@
 | `import.approve` | Approve and post an import | ✔ | ✔ | — | — | — | — |
 | `reports.finance.read` | Money reports | ✔ | ✔ | ✔ | — | — | — |
 
-  \* needs a recent password + 2FA confirmation (step-up). Pages a user may not open render "not found". Personal books do not exist yet. They will need separate, explicit per-owner authorization (Phase 3); no business role grants it.
+  \* needs a recent password + 2FA confirmation (step-up). Pages a user may not open render "not found".
+
+  Phase 1 screens and their checks (all server-side, `src/features/accounting/actions.ts` + route handlers; 20 actions × 6 roles in the matrix):
+
+  | Screen / action | Permission(s) | Extra checks |
+  |---|---|---|
+  | Entries: save draft, change draft, send for approval, cancel, delete draft | `voucher.create` | Site-limited users act only on entries they prepared or that touch their sites; a site in the form must be one of theirs |
+  | Entries: "Record" in the form | `voucher.create` + (`voucher.post`, or approval policy on) | Whole save rolls back if recording is refused |
+  | Entries: approve / send back | `voucher.approve` | Never your own entry; reason required to send back |
+  | Entries: record an approved/draft entry | `voucher.post` | Period open, accounting switched on, intent enabled |
+  | Entries: undo | `voucher.reverse` | Reason + date + **step-up** |
+  | Accounts: add/change, turn on/off | `coa.manage` | Built-in code fixed; group locked once used; accounts the app maps to roles cannot be turned off |
+  | Account history | `reports.finance.read` | Non-cash/bank accounts only in the advanced view |
+  | Cash & bank page | `reports.finance.read` | Bank branch and IFSC shown only with `cashbank.manage` |
+  | Reports + CSV export | `reports.finance.read` (+ `ui.advanced` for trial balance, general ledger, journal register) | Export is rate-limited (60/10 min), audited (`report.export`) and formula-guarded |
+  | Months: lock / reopen | `period.manage` | Lock needs confirmation; reopen needs a reason + **step-up** |
+  | Old records: sources, upload, typed rows, columns, mark checked, cancel, keep for reference | `import.run` (advanced view) | Upload: same-origin, 2 MB / 5000 rows, content sniffing, rate limit 30/10 min |
+  | Old records: approve | `import.approve` | Rows checked by a person first for typed/AI rows; AI rows need a different approver; possible duplicates must be acknowledged |
+  | Old records: record opening balances | `import.approve` + `voucher.post` | **Step-up**; gate G6 (approved migration plan, cutover date), accounting switched on, no earlier entries | Personal books do not exist yet. They will need separate, explicit per-owner authorization (Phase 3); no business role grants it.
 - **Site scoping**: users with `allSites=false` get `siteScope = assigned IDs`; every query helper (`scopedWhere(ctx)`) injects `siteId IN scope`; entries with no site (office overheads) are hidden from site-scoped users.
 - Approval limits per user; segregation: a user can't approve their own entry.
 - Owner-personal data (drawings, personal register) restricted to Owner/Super Admin.
