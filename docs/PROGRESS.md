@@ -7,7 +7,7 @@ Last updated: 2026-12-09
 |------|------|--------|-----------|--------|---------|
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
 | 0 | Foundation | ✅ Technically complete — merged into `main` (PR #1, `89e6dc8`), CI green on `main` | — | phase-0/foundation (merged) | ⏳ Owner acceptance pending manual review |
-| 1 | Configuration & ledger core | ⏸ Not started — waiting for owner approval and questionnaire answers (`docs/phase-1-questionnaire-gu.md`) | C-1, C-4 (seed only) | — | — |
+| 1 | Configuration & ledger core | 🔨 Started 2026-12-09 — policy-neutral work only; gates G1/G3/G4/G6 closed (`docs/phase-1-decision-gate.md`) | C-1, C-3, C-4, C-6 (gated items only) | phase-1/accounting-engine | — |
 | 2 | Sites, quick entry & Rojmel | ⏸ | C-7 (staging) | — | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
 | 4 | Labour | ⏸ | C-5 | — | — |
@@ -68,3 +68,19 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 - Security limitations: F-02 (inline `<script>` allowed by CSP, narrowed), F-04 + F-06 deferred to Phase 8, no branch protection (PR-only process, ADR-0027), no external pen test.
 - Deferred tasks: boundary lint plugin, `/dev/ui` gallery, `NumberSequence`, policy registry viewer, client-side image compression.
 - Business decisions C-1…C-7: all open (table above); collected via `docs/phase-1-questionnaire-gu.md`.
+
+## Phase 1 — Core accounting engine & configurable business setup
+Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
+- [x] M1 Baseline review and accounting decision gate (plan, matrix, 10 Gujarati questions)
+- [ ] M2 Configurable business setup
+- [ ] M3 Chart of accounts — mechanism (real-org provisioning 🛑 G1)
+- [ ] M4 Financial years and periods
+- [ ] M5 Central journal and posting engine
+- [ ] M6 Voucher management (owner intents 🛑 G1/G3)
+- [ ] M7 Cash and bank management
+- [ ] M8 Opening balances and migration foundation (activation 🛑 G6)
+- [ ] M9 Foundational financial reports
+- [ ] M10 Permissions and security review
+- [ ] M11 UI/UX and localization review
+- [ ] M12 Automated testing and CI verification
+- [ ] M13 Documentation and Phase 1 completion report
