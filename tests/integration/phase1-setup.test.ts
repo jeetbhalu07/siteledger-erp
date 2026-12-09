@@ -2,13 +2,13 @@ import { afterAll, describe, expect, it } from "vitest";
 import { withTenantTx, type Tx } from "@/server/db";
 import { AppError } from "@/server/authz/errors";
 import { createFiscalYear, setPeriodStatus, type Actor } from "@/modules/ledger/service";
-import { activateAccounting, getSetupStatus, saveOwner, saveProfile, setLegalStructure, setPolicy } from "@/modules/setup/service";
+import { activateAccounting, confirmOwner, getSetupStatus, saveOwner, saveProfile, setLegalStructure, setPolicy } from "@/modules/setup/service";
 import { provisionChart, ownerRole, resolveRole, saveAccount } from "@/modules/coa/service";
 import { CHART_TEMPLATES, templateIntegrityErrors } from "@/modules/coa/templates";
 import { createMoneyAccount } from "@/modules/cashbank/service";
 import { approveVoucher, cancelVoucher, createDraft, deleteDraft, intentAvailability, postVoucher, reverseVoucher, submitVoucher, updateDraft } from "@/modules/vouchers/service";
 import { accountStatement, journalRegister, moneyAccountBalances, openingVerification, periodStatus, trialBalance } from "@/modules/reports/metrics/ledger";
-import { approveImport, cancelImport, commitImport, remapImport, stageImport } from "@/modules/imports/service";
+import { approveImport, cancelImport, commitImport, registerSource, remapImport, stageImport } from "@/modules/imports/service";
 import { addMember, createOrg, ownerDb } from "../support/fixtures";
 
 /**
@@ -33,6 +33,7 @@ async function setUp(name: string, structure: "PROPRIETORSHIP" | "PARTNERSHIP" |
   const owners: string[] = [];
   for (const [i, role] of ownerRoles.entries()) {
     const o = await tx(actor, (t) => saveOwner(t, actor, { name: `Test Owner ${i + 1}`, role: role as never, profitSharePct: structure === "PARTNERSHIP" || structure === "LLP" ? "50" : "" }));
+    await tx(actor, (t) => confirmOwner(t, actor, o.id));
     owners.push(o.id);
   }
   const gst = opts.gst ?? "NONE";
@@ -85,11 +86,13 @@ describe("business setup and activation gate", () => {
   it("validates the owner register per structure", async () => {
     const { org, admin } = await createOrg("Owners");
     const actor = { orgId: org.id, userId: admin.user.id };
-    await expectErr(tx(actor, (t) => saveOwner(t, actor, { name: "Partner A", role: "PARTNER" })), "setup_structure_required");
+    await expectErr(tx(actor, (t) => saveOwner(t, actor, { name: "Partner A", role: "PARTNER" })), "setup_owner_role_mismatch");
     await tx(actor, (t) => setLegalStructure(t, actor, "PARTNERSHIP"));
     await expectErr(tx(actor, (t) => saveOwner(t, actor, { name: "Wrong", role: "DIRECTOR" })), "setup_owner_role_mismatch");
-    await tx(actor, (t) => saveOwner(t, actor, { name: "Partner A", role: "PARTNER", profitSharePct: "60" }));
-    await tx(actor, (t) => saveOwner(t, actor, { name: "Partner B", role: "PARTNER", profitSharePct: "33.3333" }));
+    for (const [name, share] of [["Partner A", "60"], ["Partner B", "33.3333"]] as const) {
+      const o = await tx(actor, (t) => saveOwner(t, actor, { name, role: "PARTNER", profitSharePct: share }));
+      await tx(actor, (t) => confirmOwner(t, actor, o.id));
+    }
     const s = await tx(actor, (t) => getSetupStatus(t, actor.orgId));
     expect(s.steps.owners.issues).toContain("setup_issue_shares_total");
   });
@@ -271,15 +274,16 @@ describe("historical import staging (scenario L)", () => {
 
   it("stages, flags errors and duplicates, reconciles, and commits only through gate G6 at the cutover date", async () => {
     const s = await setUp("Import", "PROPRIETORSHIP");
+    const src = (await tx(s.actor, (t) => registerSource(t, s.actor, { kind: "CSV", name: "Synthetic test file" }))).id;
     const capitalCode = (await tx(s.actor, (t) => t.account.findFirstOrThrow({ where: { name: { startsWith: "Proprietor's capital" } } }))).code;
-    const bad = await tx(s.actor, (t) => stageImport(t, s.actor, { kind: "OPENING_BALANCES", fileName: "ob.csv", asOfDate: "2026-04-01",
+    const bad = await tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "OPENING_BALANCES", fileName: "ob.csv", asOfDate: "2026-04-01",
       bytes: csv(["1101,25000.00,,,cash", "1101,25000.00,,,cash", "9999,1,,,", `${capitalCode},,24000,,`]) }));
     expect(bad.summary).toMatchObject({ rows: 4, valid: 2, errors: 1, duplicates: 1, balanced: false, difference: "1000.00" });
     await expectErr(tx(s.actor, (t) => approveImport(t, s.actor, bad.batch.id)), "import_has_errors");
-    await expectErr(tx(s.actor, (t) => stageImport(t, s.actor, { kind: "OPENING_BALANCES", fileName: "again.csv", asOfDate: "2026-04-01", bytes: csv(["1101,25000.00,,,cash", "1101,25000.00,,,cash", "9999,1,,,", `${capitalCode},,24000,,`]) })), "import_same_file");
+    await expectErr(tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "OPENING_BALANCES", fileName: "again.csv", asOfDate: "2026-04-01", bytes: csv(["1101,25000.00,,,cash", "1101,25000.00,,,cash", "9999,1,,,", `${capitalCode},,24000,,`]) })), "import_same_file");
     await tx(s.actor, (t) => cancelImport(t, s.actor, bad.batch.id));
 
-    const good = await tx(s.actor, (t) => stageImport(t, s.actor, { kind: "OPENING_BALANCES", fileName: "ob2.csv", asOfDate: "2026-04-01",
+    const good = await tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "OPENING_BALANCES", fileName: "ob2.csv", asOfDate: "2026-04-01",
       bytes: csv(["1101,\"25,000.00\",,,cash in hand", `${capitalCode},,25000,,opening capital`]) }));
     expect(good.summary).toMatchObject({ valid: 2, balanced: true, totalDebit: "25000.00" });
     await tx(s.actor, (t) => approveImport(t, s.actor, good.batch.id));
@@ -292,17 +296,18 @@ describe("historical import staging (scenario L)", () => {
     expect(ov).toMatchObject({ balanced: true, totalDebit: "25000.00", lines: 2 });
 
     // A second opening batch with different rows is staged but cannot post: one live opening per book.
-    const second = await tx(s.actor, (t) => stageImport(t, s.actor, { kind: "OPENING_BALANCES", fileName: "ob3.csv", asOfDate: "2026-04-01", bytes: csv([`1101,10,,,x`, `${capitalCode},,10,,y`]) }));
+    const second = await tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "OPENING_BALANCES", fileName: "ob3.csv", asOfDate: "2026-04-01", bytes: csv([`1101,10,,,x`, `${capitalCode},,10,,y`]) }));
     await tx(s.actor, (t) => approveImport(t, s.actor, second.batch.id));
     await expect(tx(s.actor, (t) => commitImport(t, s.actor, second.batch.id))).rejects.toThrow();
     // The same rows as the committed file are flagged as duplicates.
-    const dup = await tx(s.actor, (t) => stageImport(t, s.actor, { kind: "OPENING_BALANCES", fileName: "ob4.csv", asOfDate: "2026-04-01", bytes: csv(["1101,25000,,,different note", `${capitalCode},,25000.00,,`]) }));
+    const dup = await tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "OPENING_BALANCES", fileName: "ob4.csv", asOfDate: "2026-04-01", bytes: csv(["1101,25000,,,different note", `${capitalCode},,25000.00,,`]) }));
     expect(dup.summary.duplicates).toBe(2);
   });
 
   it("maps columns by header, supports remapping, and keeps historical transactions in staging", async () => {
     const s = await setUp("History", "PROPRIETORSHIP");
-    const r = await tx(s.actor, (t) => stageImport(t, s.actor, { kind: "HISTORICAL_TRANSACTIONS", fileName: "hist.csv", asOfDate: null,
+    const src = (await tx(s.actor, (t) => registerSource(t, s.actor, { kind: "CSV", name: "Synthetic test file" }))).id;
+    const r = await tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "HISTORICAL_TRANSACTIONS", fileName: "hist.csv", asOfDate: null,
       bytes: enc("Voucher No,Date,Code,Amount Dr,Amount Cr\nH1,15-04-2026,1101,100,\nH1,15/04/2026,4201,,100\n") }));
     expect(r.missingFields).toEqual([]);
     expect(r.summary).toMatchObject({ valid: 2, balanced: true });
@@ -314,8 +319,9 @@ describe("historical import staging (scenario L)", () => {
 
   it("rejects unreadable or oversized files", async () => {
     const s = await setUp("BadFile", "PROPRIETORSHIP", { activate: false });
-    await expectErr(tx(s.actor, (t) => stageImport(t, s.actor, { kind: "OPENING_BALANCES", fileName: "x.pdf", asOfDate: "2026-04-01", bytes: enc("a,b\n1,2") })), "import_file_type");
-    await expectErr(tx(s.actor, (t) => stageImport(t, s.actor, { kind: "OPENING_BALANCES", fileName: "x.xlsx", asOfDate: "2026-04-01", bytes: enc("not a zip") })), "import_file_unreadable");
-    await expectErr(tx(s.actor, (t) => stageImport(t, s.actor, { kind: "OPENING_BALANCES", fileName: "big.csv", asOfDate: "2026-04-01", bytes: new Uint8Array(3 * 1024 * 1024) })), "import_file_too_large");
+    const src = (await tx(s.actor, (t) => registerSource(t, s.actor, { kind: "CSV", name: "Synthetic test file" }))).id;
+    await expectErr(tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "OPENING_BALANCES", fileName: "x.pdf", asOfDate: "2026-04-01", bytes: enc("a,b\n1,2") })), "import_file_type");
+    await expectErr(tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "OPENING_BALANCES", fileName: "x.xlsx", asOfDate: "2026-04-01", bytes: enc("not a zip") })), "import_file_unreadable");
+    await expectErr(tx(s.actor, (t) => stageImport(t, s.actor, { sourceId: src, kind: "OPENING_BALANCES", fileName: "big.csv", asOfDate: "2026-04-01", bytes: new Uint8Array(3 * 1024 * 1024) })), "import_file_too_large");
   });
 });

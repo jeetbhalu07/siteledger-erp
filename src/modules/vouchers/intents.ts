@@ -23,6 +23,7 @@ export const intentPayloads = {
   OWNER_CAPITAL_IN: z.object({ ...base, ownerId: z.uuid(), moneyAccountId: z.uuid() }),
   OWNER_DRAWINGS: z.object({ ...base, ownerId: z.uuid(), moneyAccountId: z.uuid() }),
   OWNER_PAID_EXPENSE: z.object({ ...base, ownerId: z.uuid(), expenseAccountId: z.uuid() }),
+  OWNER_REIMBURSE: z.object({ ...base, ownerId: z.uuid(), moneyAccountId: z.uuid() }),
   MANUAL_JOURNAL: z.object({
     voucherDate: ymdString,
     narration: z.string().trim().min(3, "ledger_reason_required").max(500),
@@ -51,6 +52,8 @@ export const INTENTS: Record<IntentKey, {
   OWNER_CAPITAL_IN: { voucherType: "RECEIPT", affectsPnl: false, advanced: false, gates: ["G1"], notFor: ["PRIVATE_LIMITED"] },
   OWNER_DRAWINGS: { voucherType: "PAYMENT", affectsPnl: false, advanced: false, gates: ["G1"], notFor: ["PRIVATE_LIMITED"] },
   OWNER_PAID_EXPENSE: { voucherType: "JOURNAL", affectsPnl: true, advanced: false, gates: ["G1", "G3"] },
+  /** Business pays back an owner for expenses they paid personally (only meaningful under the PAYABLE treatment). */
+  OWNER_REIMBURSE: { voucherType: "PAYMENT", affectsPnl: false, advanced: false, gates: ["G1", "G3"] },
   MANUAL_JOURNAL: { voucherType: "JOURNAL", affectsPnl: true, advanced: true, gates: [] },
 };
 

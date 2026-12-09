@@ -30,5 +30,8 @@
 | [0026](0026-dependency-advisory-acceptance.md) | Dependency advisories: gate with a dated allowlist | Accepted |
 | [0027](0027-ci-pipeline-and-release-workflow.md) | CI pipeline, runtime-image hardening, pull-request release workflow | Accepted |
 | [0028](0028-ledger-write-path-and-database-guards.md) | Ledger write path, database guards, idempotency, gap-free numbering | Accepted |
+| [0029](0029-configurable-business-setup-and-activation-gate.md) | Configurable business setup, policy registry, "not decided yet" states, activation gate | Accepted |
+| [0030](0030-stakeholder-model.md) | Stakeholder model: drafts, independent ownership fields, ledger-only balances | Accepted |
+| [0031](0031-migration-staging-and-provenance.md) | Source-independent migration staging with provenance | Accepted |
 
 New ADRs: copy the format, next number, add to this table. Superseded ADRs keep their file with status `Superseded by ADR-xxxx`.

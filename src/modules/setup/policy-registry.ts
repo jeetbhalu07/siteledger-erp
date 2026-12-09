@@ -24,9 +24,11 @@ export const POLICIES = {
   "tax.gst.registration": {
     class: "ORG_SETTING", gate: "G4", lockOnActivation: false, suggestion: undefined,
     schema: z.discriminatedUnion("status", [
+      // Explicit "not decided yet": never read as registered or unregistered; keeps gate G4 closed.
+      z.object({ status: z.literal("UNDECIDED") }),
       z.object({ status: z.literal("NONE") }),
       z.object({ status: z.enum(["REGULAR", "COMPOSITION"]), gstin: z.string().regex(GSTIN_PATTERN, "gstin_format"), stateCode: z.string().regex(/^[0-3][0-9]$/u) }),
-    ]).refine((v) => v.status === "NONE" || v.gstin.slice(0, 2) === v.stateCode, { message: "gstin_state_mismatch" }),
+    ]).refine((v) => v.status === "NONE" || v.status === "UNDECIDED" || v.gstin.slice(0, 2) === v.stateCode, { message: "gstin_state_mismatch" }),
   },
   "coa.templateApproval": {
     class: "CA_POLICY", gate: "G1", lockOnActivation: true, suggestion: undefined,

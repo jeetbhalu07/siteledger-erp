@@ -1,4 +1,7 @@
-import type { LegalStructure } from "@/generated/prisma/enums";
+import type { LegalStructure as AnyLegalStructure } from "@/generated/prisma/enums";
+
+/** A decided legal structure. UNDECIDED never selects a template. */
+export type LegalStructure = Exclude<AnyLegalStructure, "UNDECIDED">;
 import { ACCOUNT_GROUPS, type AccountGroupKey } from "./groups";
 
 /**

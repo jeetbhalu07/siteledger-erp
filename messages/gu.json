@@ -398,7 +398,22 @@
     "voucher_self_approval": "તમે બનાવેલી એન્ટ્રી બીજું કોઈ મંજૂર કરે.",
     "voucher_use_owner_entry": "આ ખાતા માટે માલિકના પૈસાની એન્ટ્રી વાપરો.",
     "voucher_use_reverse": "સાચવેલી એન્ટ્રી રદ થાય નહીં; તેને ઉલટાવો.",
-    "voucher_use_transfer": "બે રોકડ/બેંક ખાતાં વચ્ચે ટ્રાન્સફર વાપરો."
+    "voucher_use_transfer": "બે રોકડ/બેંક ખાતાં વચ્ચે ટ્રાન્સફર વાપરો.",
+    "import_needs_review": "પહેલાં કોઈએ આ લાઇનો મૂળ કાગળો સાથે તપાસવી જોઈએ.",
+    "import_overlap_existing_entries": "આ તારીખ પહેલાંની એન્ટ્રીઓ છે, તેથી શરૂઆતની બાકી બે વાર ગણાશે.",
+    "import_possible_duplicates": "કેટલીક લાઇનો બીજા સ્રોતની લાઇનો જેવી છે. તપાસીને ખાતરી કરો.",
+    "import_review_approve_same_person": "AI એ વાંચેલી લાઇનો તપાસનાર વ્યક્તિ તેને મંજૂર ન કરી શકે.",
+    "import_source_archived": "આ સ્રોત બંધ છે.",
+    "import_strategy_mismatch": "મંજૂર કરેલી યોજનામાં શરૂઆતની બાકી નથી.",
+    "import_warn_possible_duplicate": "બીજા સ્રોતની લાઇન જેવી લાગે છે.",
+    "setup_dates_order": "છેલ્લી તારીખ શરૂઆતની તારીખ પછી હોવી જોઈએ.",
+    "setup_gst_undecided": "GST ની સ્થિતિ હજી નક્કી નથી.",
+    "setup_issue_history": "જૂના હિસાબ: યોજના હજી મંજૂર નથી.",
+    "setup_issue_loss_shares": "નુકસાનનો ભાગ દરેક ભાગીદાર માટે લખો અને સરવાળો 100% થવો જોઈએ.",
+    "setup_issue_ownership_total": "માલિકીનો સરવાળો 100% થી વધારે છે.",
+    "setup_issue_stakeholder_draft": "કેટલીક વ્યક્તિઓ હજી કાચી છે. ખાતરી કરો અથવા બંધ કરો.",
+    "setup_structure_undecided": "ધંધાનો પ્રકાર હજી નક્કી નથી.",
+    "voucher_owner_unconfirmed": "પહેલાં સેટઅપમાં આ વ્યક્તિની ખાતરી કરો."
   },
   "audit": {
     "title": "ઓડિટ લોગ",

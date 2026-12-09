@@ -134,6 +134,7 @@ model Organization {
   sequences   NumberSequence[]
   profile     BusinessProfile?
   owners      BusinessOwner[]
+  importSources ImportSource[]
   vouchers    Voucher[]
   imports     ImportBatch[]
 
@@ -153,6 +154,7 @@ model Membership {
   user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   roles        MembershipRole[]
   sites        MembershipSite[]
+  stakeholders BusinessOwner[]
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -550,6 +552,8 @@ model NumberSequence {
 // ───────────────────────── Phase 1: business setup ─────────────────────────
 
 enum LegalStructure {
+  /// Explicit "not decided yet": never read as any legal form. Blocks chart provisioning and activation.
+  UNDECIDED
   PROPRIETORSHIP
   PARTNERSHIP
   LLP
@@ -584,11 +588,26 @@ model BusinessProfile {
 }
 
 enum OwnerRole {
+  /// Draft stakeholder whose legal role is not confirmed yet (e.g. legal structure undecided).
+  TO_BE_CONFIRMED
   PROPRIETOR
   PARTNER
   DESIGNATED_PARTNER
   DIRECTOR
   SHAREHOLDER
+  OTHER
+}
+
+enum StakeholderRecordStatus {
+  DRAFT
+  CONFIRMED
+}
+
+/// Recorded authority (informational until an approval policy uses it; app permissions still govern access).
+enum AuthorityLevel {
+  NONE
+  JOINT
+  SOLE
 }
 
 /// Owner / partner / director register (foundation; owner accounts and personal books come later).
@@ -598,15 +617,30 @@ model BusinessOwner {
   name           String
   nameGu         String?   @map("name_gu")
   role           OwnerRole
-  /// Profit-sharing ratio in percent (partnership / LLP), as written in the deed. Null when not applicable.
+  /// Profit-sharing ratio in percent, as written in the deed. Null = not recorded (never derived from other fields).
   profitSharePct Decimal?  @map("profit_share_pct") @db.Decimal(7, 4)
-  /// Optional link to the owner's user membership (for owner-only views later).
-  membershipId   String?   @map("membership_id") @db.Uuid
+  /// The following are independent configuration fields (docs/stakeholder-model.md). None is derived from another.
+  ownershipPct      Decimal? @map("ownership_pct") @db.Decimal(7, 4)
+  lossSharePct      Decimal? @map("loss_share_pct") @db.Decimal(7, 4)
+  /// Agreed capital contribution (a commitment, not a balance — balances come only from the ledger).
+  agreedCapital     Decimal? @map("agreed_capital") @db.Decimal(18, 2)
+  managementAuthority AuthorityLevel @default(NONE) @map("management_authority")
+  financialAuthority  AuthorityLevel @default(NONE) @map("financial_authority")
+  phone          String?
+  email          String?
+  address        String?
+  effectiveFrom  DateTime? @map("effective_from") @db.Date
+  effectiveTo    DateTime? @map("effective_to") @db.Date
+  recordStatus   StakeholderRecordStatus @default(DRAFT) @map("record_status")
+  notes          String?
+  /// Optional link to an application user of the same organization.
+  linkedUserId   String?   @map("linked_user_id") @db.Uuid
   isActive       Boolean   @default(true) @map("is_active")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  linkedUser   Membership?  @relation(fields: [organizationId, linkedUserId], references: [organizationId, userId], onDelete: Restrict)
 
   @@unique([organizationId, id])
   @@index([organizationId])
@@ -733,12 +767,58 @@ enum ImportKind {
   HISTORICAL_TRANSACTIONS
 }
 
+/// Categories of historical record sources (supported or planned; not a statement that each exists).
+enum SourceKind {
+  EXCEL
+  CSV
+  GOOGLE_SHEETS_EXPORT
+  TALLY_EXPORT
+  OTHER_SOFTWARE_EXPORT
+  HANDWRITTEN_TRANSCRIBED
+  WHATSAPP
+  BANK_STATEMENT
+  RECEIPTS_INVOICES
+  MANUAL_ENTRY
+}
+
+/// How the staged rows were produced. Extraction is separate from financial approval.
+enum ExtractionMethod {
+  FILE_PARSE
+  MANUAL_ENTRY
+  HUMAN_TRANSCRIPTION
+  AI_EXTRACTED
+}
+
+model ImportSource {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  kind           SourceKind
+  name           String
+  description    String?
+  /// Period the source covers, as described by the user (informational).
+  coversFrom     DateTime?  @map("covers_from") @db.Date
+  coversTo       DateTime?  @map("covers_to") @db.Date
+  custodian      String?
+  isArchived     Boolean    @default(false) @map("is_archived")
+  createdById    String     @map("created_by_id") @db.Uuid
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  batches      ImportBatch[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId])
+  @@map("import_source")
+}
+
 enum ImportStatus {
   STAGED
   VALIDATED
   APPROVED
   COMMITTED
   CANCELLED
+  /// Kept for reference; will not be posted (e.g. not postable yet, or superseded by opening balances).
+  ARCHIVED
 }
 
 enum ImportRowStatus {
@@ -752,6 +832,12 @@ model ImportBatch {
   organizationId String       @map("organization_id") @db.Uuid
   kind           ImportKind
   status         ImportStatus @default(STAGED)
+  sourceId       String?      @map("source_id") @db.Uuid
+  extraction     ExtractionMethod @default(FILE_PARSE)
+  /// Human review of extracted/transcribed rows (required before approval for AI or transcribed data).
+  reviewedById   String?      @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?    @map("reviewed_at") @db.Timestamptz(3)
+  archiveReason  String?      @map("archive_reason")
   fileName       String       @map("file_name")
   fileSha256     String       @map("file_sha256")
   attachmentId   String?      @map("attachment_id") @db.Uuid
@@ -773,6 +859,7 @@ model ImportBatch {
   voucherId      String?      @map("voucher_id") @db.Uuid
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  source       ImportSource? @relation(fields: [organizationId, sourceId], references: [organizationId, id], onDelete: Restrict)
   rows         ImportRow[]
 
   @@unique([organizationId, id])
@@ -791,6 +878,10 @@ model ImportRow {
   errors         Json?
   /// Normalized content hash used for duplicate detection within and across batches.
   fingerprint    String
+  /// Where the row came from in the original source (file line, sheet row, page, message reference).
+  sourceRef      String?         @map("source_ref")
+  /// Non-blocking review flags, e.g. the same content staged from another source (never auto-merged).
+  warnings       Json?
 
   batch ImportBatch @relation(fields: [organizationId, batchId], references: [organizationId, id], onDelete: Cascade)
 

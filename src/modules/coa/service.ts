@@ -4,7 +4,7 @@ import { recordAudit } from "@/server/audit/service";
 import { AppError } from "@/server/authz/errors";
 import type { Actor } from "@/modules/ledger/service";
 import { ensureBusinessBook } from "@/modules/ledger/service";
-import { auditBase, getLatestPolicy, getProfile, listOwners, writePolicy } from "@/modules/setup/service";
+import { ACCOUNT_ROLES, auditBase, getLatestPolicy, getProfile, isDecided, listOwners, writePolicy } from "@/modules/setup/service";
 import { istDateString } from "@/lib/dates";
 import { ACCOUNT_GROUPS, groupClass, isGroupKey, type AccountGroupKey } from "./groups";
 import { CHART_TEMPLATES, applicableAccounts, type OwnerAccountKind } from "./templates";
@@ -19,10 +19,15 @@ export function ownerRole(kind: OwnerAccountKind, ownerId: string) {
  */
 export async function provisionChart(tx: Tx, actor: Actor, opts: { includeOptional: string[] }) {
   const profile = await getProfile(tx, actor.orgId);
-  if (!profile?.legalStructure) throw new AppError("CONFLICT", "setup_structure_required");
-  const gst = await getLatestPolicy(tx, actor.orgId, "tax.gst.registration");
-  if (!gst) throw new AppError("CONFLICT", "setup_issue_gst");
-  const tpl = CHART_TEMPLATES[profile.legalStructure];
+  const structure = profile?.legalStructure ?? null;
+  // "Not decided yet" never selects a legal-form template, and never creates (or skips) tax accounts.
+  if (!structure) throw new AppError("CONFLICT", "setup_structure_required");
+  if (!isDecided(structure)) throw new AppError("CONFLICT", "setup_structure_undecided");
+  const gstPolicy = await getLatestPolicy(tx, actor.orgId, "tax.gst.registration");
+  if (!gstPolicy) throw new AppError("CONFLICT", "setup_issue_gst");
+  const gstStatus = gstPolicy.value.status;
+  if (gstStatus === "UNDECIDED") throw new AppError("CONFLICT", "setup_gst_undecided");
+  const tpl = CHART_TEMPLATES[structure];
   const book = await ensureBusinessBook(tx, actor.orgId);
   const existing = await tx.account.findMany({ where: { organizationId: actor.orgId, bookId: book.id } });
   const byCode = new Map(existing.map((a) => [a.code, a]));
@@ -48,11 +53,12 @@ export async function provisionChart(tx: Tx, actor: Actor, opts: { includeOption
       create: { organizationId: actor.orgId, bookId: book.id, role, accountId }, update: {},
     });
 
-  for (const a of applicableAccounts(tpl, { gst: gst.value.status, includeOptional: new Set(opts.includeOptional) })) {
+  for (const a of applicableAccounts(tpl, { gst: gstStatus, includeOptional: new Set(opts.includeOptional) })) {
     const row = await ensure(a);
     if (a.role) await mapRole(a.role, row.id);
   }
-  const owners = (await listOwners(tx, actor.orgId)).filter((o) => o.isActive);
+  // Per-person accounts only for confirmed stakeholders whose role carries them (drafts get nothing).
+  const owners = (await listOwners(tx, actor.orgId)).filter((o) => o.isActive && o.recordStatus === "CONFIRMED" && ACCOUNT_ROLES[structure].includes(o.role));
   for (const [i, o] of owners.entries()) {
     for (const p of tpl.ownerAccounts) {
       if (p.optional && !opts.includeOptional.includes(`owner:${p.kind}`)) continue;

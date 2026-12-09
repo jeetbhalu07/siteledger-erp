@@ -105,68 +105,122 @@ export async function setLegalStructure(tx: Tx, actor: Actor, legalStructure: Le
   return row;
 }
 
-// ───────────────────────── Owners ─────────────────────────
+// ───────────────────────── Stakeholders (owners, partners, directors…) ─────────────────────────
+// docs/stakeholder-model.md. Records start as DRAFT and can exist before the legal structure is decided.
 
-const ROLES_FOR: Record<LegalStructure, readonly string[]> = {
+type Decided = Exclude<LegalStructure, "UNDECIDED">;
+
+/** Roles a CONFIRMED stakeholder may have under each decided structure. */
+const ROLES_FOR: Record<Decided, readonly string[]> = {
+  PROPRIETORSHIP: ["PROPRIETOR", "OTHER"],
+  PARTNERSHIP: ["PARTNER", "OTHER"],
+  LLP: ["DESIGNATED_PARTNER", "PARTNER", "OTHER"],
+  PRIVATE_LIMITED: ["DIRECTOR", "SHAREHOLDER", "OTHER"],
+};
+
+/** Roles that get per-person accounts from the chart template. Shareholders share one share-capital account. */
+export const ACCOUNT_ROLES: Record<Decided, readonly string[]> = {
   PROPRIETORSHIP: ["PROPRIETOR"],
   PARTNERSHIP: ["PARTNER"],
   LLP: ["DESIGNATED_PARTNER", "PARTNER"],
-  PRIVATE_LIMITED: ["DIRECTOR", "SHAREHOLDER"],
+  PRIVATE_LIMITED: ["DIRECTOR"],
 };
 
-export function ownerRolesFor(structure: LegalStructure) {
-  return ROLES_FOR[structure];
+export function isDecided(s: LegalStructure | null | undefined): s is Decided {
+  return !!s && s !== "UNDECIDED";
+}
+
+export function ownerRolesFor(structure: LegalStructure | null) {
+  return isDecided(structure) ? ["TO_BE_CONFIRMED", ...ROLES_FOR[structure]] : ["TO_BE_CONFIRMED"];
 }
 
 export async function listOwners(tx: Tx, orgId: string) {
   return tx.businessOwner.findMany({ where: { organizationId: orgId }, orderBy: { createdAt: "asc" } });
 }
 
+const FINANCIAL_FIELDS = ["role", "ownershipPct", "profitSharePct", "lossSharePct", "agreedCapital"] as const;
+
 export async function saveOwner(tx: Tx, actor: Actor, raw: OwnerInput) {
   const input = ownerSchema.parse(raw);
   const profile = await getProfile(tx, actor.orgId);
-  if (!profile?.legalStructure) throw new AppError("CONFLICT", "setup_structure_required");
-  if (!ROLES_FOR[profile.legalStructure].includes(input.role)) throw new AppError("VALIDATION", "setup_owner_role_mismatch");
-  if (input.profitSharePct && (new Decimal(input.profitSharePct).lte(0) || new Decimal(input.profitSharePct).gt(100))) throw new AppError("VALIDATION", "setup_share_format");
-  const data = { name: input.name, nameGu: input.nameGu, role: input.role, profitSharePct: input.profitSharePct };
+  const structure = profile?.legalStructure ?? null;
+  if (!ownerRolesFor(structure).includes(input.role)) throw new AppError("VALIDATION", "setup_owner_role_mismatch", { role: ["setup_owner_role_mismatch"] });
+  const data = {
+    name: input.name, nameGu: input.nameGu, role: input.role, phone: input.phone, email: input.email, address: input.address,
+    effectiveFrom: input.effectiveFrom ? new Date(`${input.effectiveFrom}T00:00:00.000Z`) : null,
+    effectiveTo: input.effectiveTo ? new Date(`${input.effectiveTo}T00:00:00.000Z`) : null,
+    ownershipPct: input.ownershipPct, profitSharePct: input.profitSharePct, lossSharePct: input.lossSharePct, agreedCapital: input.agreedCapital,
+    managementAuthority: input.managementAuthority, financialAuthority: input.financialAuthority, linkedUserId: input.linkedUserId, notes: input.notes,
+  };
   if (input.id) {
     const before = await tx.businessOwner.findFirst({ where: { id: input.id, organizationId: actor.orgId } });
     if (!before) throw new AppError("NOT_FOUND");
-    const row = await tx.businessOwner.update({ where: { id: before.id }, data });
+    const changesFinancial = FINANCIAL_FIELDS.some((k) => String(before[k] ?? "") !== String(data[k] ?? ""));
+    if (changesFinancial && before.recordStatus === "CONFIRMED" && (await isActivated(tx, actor.orgId))) throw new AppError("CONFLICT", "setup_owner_after_activation");
+    // Changing the role of a confirmed record sends it back to draft for re-confirmation.
+    const recordStatus = before.recordStatus === "CONFIRMED" && before.role !== data.role ? "DRAFT" : before.recordStatus;
+    const row = await tx.businessOwner.update({ where: { id: before.id }, data: { ...data, recordStatus } });
     await recordAudit(tx, { ...auditBase(actor), action: "business.owner.update", entity: "business_owner", entityId: row.id, before, after: row });
     return row;
-  }
-  if (profile.legalStructure === "PROPRIETORSHIP" && (await tx.businessOwner.count({ where: { organizationId: actor.orgId, isActive: true } })) >= 1) {
-    throw new AppError("CONFLICT", "setup_one_proprietor");
   }
   const row = await tx.businessOwner.create({ data: { organizationId: actor.orgId, ...data } });
   await recordAudit(tx, { ...auditBase(actor), action: "business.owner.create", entity: "business_owner", entityId: row.id, after: row });
   return row;
 }
 
+/** Marks a draft stakeholder as confirmed. Needs a decided structure and a role that fits it. */
+export async function confirmOwner(tx: Tx, actor: Actor, id: string) {
+  const before = await tx.businessOwner.findFirst({ where: { id, organizationId: actor.orgId } });
+  if (!before) throw new AppError("NOT_FOUND");
+  const structure = (await getProfile(tx, actor.orgId))?.legalStructure ?? null;
+  if (!isDecided(structure)) throw new AppError("CONFLICT", "setup_structure_undecided");
+  if (!ROLES_FOR[structure].includes(before.role)) throw new AppError("CONFLICT", "setup_owner_role_mismatch");
+  if (before.role === "PROPRIETOR") {
+    const other = await tx.businessOwner.count({ where: { organizationId: actor.orgId, isActive: true, recordStatus: "CONFIRMED", role: "PROPRIETOR", NOT: { id } } });
+    if (other > 0) throw new AppError("CONFLICT", "setup_one_proprietor");
+  }
+  const row = await tx.businessOwner.update({ where: { id }, data: { recordStatus: "CONFIRMED" } });
+  await recordAudit(tx, { ...auditBase(actor), action: "business.owner.confirm", entity: "business_owner", entityId: id, before: { recordStatus: before.recordStatus }, after: { recordStatus: "CONFIRMED", role: row.role } });
+  return row;
+}
+
 export async function setOwnerActive(tx: Tx, actor: Actor, id: string, isActive: boolean) {
   const before = await tx.businessOwner.findFirst({ where: { id, organizationId: actor.orgId } });
   if (!before) throw new AppError("NOT_FOUND");
-  if (!isActive && (await isActivated(tx, actor.orgId))) throw new AppError("CONFLICT", "setup_owner_after_activation");
+  if (!isActive && before.recordStatus === "CONFIRMED" && (await isActivated(tx, actor.orgId))) throw new AppError("CONFLICT", "setup_owner_after_activation");
   const row = await tx.businessOwner.update({ where: { id }, data: { isActive } });
   await recordAudit(tx, { ...auditBase(actor), action: isActive ? "business.owner.activate" : "business.owner.deactivate", entity: "business_owner", entityId: id, before, after: row });
   return row;
 }
 
-/** Problems with the owner register for the chosen legal structure (empty = complete). */
-export function ownerRegisterIssues(structure: LegalStructure, owners: { role: string; isActive: boolean; profitSharePct: { toString(): string } | null }[]): string[] {
+type OwnerLike = { role: string; isActive: boolean; recordStatus: string; profitSharePct: { toString(): string } | null; lossSharePct?: { toString(): string } | null; ownershipPct?: { toString(): string } | null };
+
+const sumOf = (vals: ({ toString(): string } | null | undefined)[]) => vals.reduce<Decimal>((t, v) => t.plus(new Decimal(v!.toString())), new Decimal(0));
+
+/**
+ * Problems with the stakeholder register (empty = complete). Only arithmetic and role-count checks that hold for the
+ * structure itself; nothing is derived (ownership ≠ capital ≠ profit share ≠ loss share).
+ */
+export function ownerRegisterIssues(structure: LegalStructure | null, owners: OwnerLike[]): string[] {
   const active = owners.filter((o) => o.isActive);
+  if (!isDecided(structure)) return [structure === "UNDECIDED" ? "setup_structure_undecided" : "setup_structure_required"];
   const issues: string[] = [];
-  if (structure === "PROPRIETORSHIP" && active.length !== 1) issues.push("setup_issue_one_proprietor");
-  if ((structure === "PARTNERSHIP" || structure === "LLP") && active.length < 2) issues.push("setup_issue_two_partners");
-  if (structure === "PRIVATE_LIMITED" && !active.some((o) => o.role === "DIRECTOR")) issues.push("setup_issue_director");
+  if (active.some((o) => o.recordStatus !== "CONFIRMED")) issues.push("setup_issue_stakeholder_draft");
+  const confirmed = active.filter((o) => o.recordStatus === "CONFIRMED");
+  const inRole = (roles: string[]) => confirmed.filter((o) => roles.includes(o.role));
+  if (structure === "PROPRIETORSHIP" && inRole(["PROPRIETOR"]).length !== 1) issues.push("setup_issue_one_proprietor");
+  if ((structure === "PARTNERSHIP" || structure === "LLP") && inRole(["PARTNER", "DESIGNATED_PARTNER"]).length < 2) issues.push("setup_issue_two_partners");
+  if (structure === "PRIVATE_LIMITED" && inRole(["DIRECTOR"]).length === 0) issues.push("setup_issue_director");
   if (structure === "PARTNERSHIP" || structure === "LLP") {
-    if (active.some((o) => o.profitSharePct === null)) issues.push("setup_issue_shares_missing");
-    else if (active.length) {
-      const total = active.reduce((sum, o) => sum.plus(new Decimal(o.profitSharePct!.toString())), new Decimal(0));
-      if (!total.equals(100)) issues.push("setup_issue_shares_total");
-    }
+    const partners = inRole(["PARTNER", "DESIGNATED_PARTNER"]);
+    if (partners.some((o) => o.profitSharePct === null)) issues.push("setup_issue_shares_missing");
+    else if (partners.length && !sumOf(partners.map((o) => o.profitSharePct)).equals(100)) issues.push("setup_issue_shares_total");
+    // Loss shares are optional (the deed may say losses follow profits) but are never copied from profit shares.
+    const withLoss = partners.filter((o) => o.lossSharePct != null);
+    if (withLoss.length && (withLoss.length !== partners.length || !sumOf(withLoss.map((o) => o.lossSharePct)).equals(100))) issues.push("setup_issue_loss_shares");
   }
+  const withOwnership = confirmed.filter((o) => o.ownershipPct != null);
+  if (withOwnership.length && sumOf(withOwnership.map((o) => o.ownershipPct)).gt(100)) issues.push("setup_issue_ownership_total");
   return issues;
 }
 
@@ -174,15 +228,21 @@ export function ownerRegisterIssues(structure: LegalStructure, owners: { role: s
 
 export const SETUP_STEPS = ["profile", "structure", "owners", "gst", "year", "money", "accounts", "history", "review"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
-export type StepState = "done" | "todo" | "optional";
+/** done · todo (nothing recorded) · undecided (explicitly "not decided yet") · optional. */
+export type StepState = "done" | "todo" | "undecided" | "optional";
+export type Waiting = "OWNER" | "CA";
+export type StepStatus = { state: StepState; issues: string[]; waitingOn: Waiting[]; blocksActivation: boolean };
 
 export type SetupStatus = {
-  steps: Record<SetupStep, { state: StepState; issues: string[] }>;
+  steps: Record<SetupStep, StepStatus>;
   gates: Record<GateKey, boolean>;
   activated: boolean;
   activation: { ready: boolean; missing: string[] };
   legalStructure: LegalStructure | null;
+  gstStatus: string | null;
 };
+
+const REQUIRED: SetupStep[] = ["profile", "structure", "owners", "gst", "year", "money", "accounts"];
 
 export async function getSetupStatus(tx: Tx, orgId: string): Promise<SetupStatus> {
   const [profile, owners, gst, fyMonth, fyCount, coa, approval, ownerPaid, revenue, migration, activated, moneyAccounts] = await Promise.all([
@@ -194,23 +254,26 @@ export async function getSetupStatus(tx: Tx, orgId: string): Promise<SetupStatus
     tx.account.count({ where: { organizationId: orgId, isGroup: false, status: "ACTIVE", groupKey: { in: ["cash", "bank"] } } }),
   ]);
   const structure = profile?.legalStructure ?? null;
-  const ownerIssues = structure ? ownerRegisterIssues(structure, owners) : ["setup_structure_required"];
-  const step = (ok: boolean, issues: string[] = []): { state: StepState; issues: string[] } => ({ state: ok ? "done" : "todo", issues: ok ? [] : issues });
+  const gstStatus = gst ? gst.value.status : null;
+  const ownerIssues = ownerRegisterIssues(structure, owners);
+  const mk = (key: SetupStep, state: StepState, issues: string[] = [], waitingOn: Waiting[] = []): StepStatus =>
+    ({ state, issues: state === "done" ? [] : issues, waitingOn: state === "done" ? [] : waitingOn, blocksActivation: REQUIRED.includes(key) && state !== "done" });
   const steps: SetupStatus["steps"] = {
-    profile: step(!!profile?.legalName, ["setup_issue_profile"]),
-    structure: step(!!structure, ["setup_structure_required"]),
-    owners: step(ownerIssues.length === 0, ownerIssues),
-    gst: step(!!gst, ["setup_issue_gst"]),
-    year: step(!!fyMonth && fyCount > 0, [!fyMonth ? "setup_issue_fy_month" : "setup_issue_fy_create"]),
-    money: step(moneyAccounts > 0, ["setup_issue_money"]),
-    accounts: step(!!coa && !!approval, [!coa ? "setup_issue_coa" : "setup_issue_coa_approval"]),
-    history: { state: migration ? "done" : "optional", issues: [] },
-    review: step(activated, ["setup_issue_not_active"]),
+    profile: mk("profile", profile?.legalName ? "done" : "todo", ["setup_issue_profile"]),
+    structure: mk("structure", !structure ? "todo" : structure === "UNDECIDED" ? "undecided" : "done", [structure ? "setup_structure_undecided" : "setup_structure_required"], ["OWNER", "CA"]),
+    owners: mk("owners", ownerIssues.length === 0 ? "done" : "todo", ownerIssues, ["OWNER"]),
+    gst: mk("gst", !gstStatus ? "todo" : gstStatus === "UNDECIDED" ? "undecided" : "done", [gstStatus ? "setup_gst_undecided" : "setup_issue_gst"], ["OWNER", "CA"]),
+    year: mk("year", fyMonth && fyCount > 0 ? "done" : "todo", [!fyMonth ? "setup_issue_fy_month" : "setup_issue_fy_create"], ["OWNER"]),
+    money: mk("money", moneyAccounts > 0 ? "done" : "todo", ["setup_issue_money"]),
+    accounts: mk("accounts", coa && approval ? "done" : "todo", [!coa ? "setup_issue_coa" : "setup_issue_coa_approval"], coa ? ["CA"] : []),
+    history: mk("history", migration ? "done" : "optional", ["setup_issue_history"], ["OWNER"]),
+    review: mk("review", activated ? "done" : "todo", ["setup_issue_not_active"]),
   };
-  const gates: SetupStatus["gates"] = { G1: !!approval, G2: !!revenue, G3: !!ownerPaid, G4: !!gst, G6: !!migration };
-  const required: SetupStep[] = ["profile", "structure", "owners", "gst", "year", "money", "accounts"];
-  const missing = required.filter((s) => steps[s].state !== "done");
-  return { steps, gates, activated, activation: { ready: missing.length === 0, missing }, legalStructure: structure };
+  const gates: SetupStatus["gates"] = {
+    G1: !!approval && isDecided(structure), G2: !!revenue, G3: !!ownerPaid, G4: !!gstStatus && gstStatus !== "UNDECIDED", G6: !!migration,
+  };
+  const missing = REQUIRED.filter((s) => steps[s].state !== "done");
+  return { steps, gates, activated, activation: { ready: missing.length === 0, missing }, legalStructure: structure, gstStatus };
 }
 
 /** Starts accounting: allowed only when every required step is done (incl. recorded CA approval of the chart). */

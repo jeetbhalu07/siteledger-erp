@@ -13,11 +13,11 @@ import { assertSiteLedgerDatabaseUrl } from "../src/config/database-guard";
 
 const TENANT_TABLES = ["organization", "membership", "role", "role_permission", "membership_role", "site", "membership_site", "policy_setting", "attachment", "audit_log",
   "book", "account", "fiscal_year", "accounting_period", "journal_entry", "journal_line", "number_sequence",
-  "business_profile", "business_owner", "account_role_map", "bank_account", "voucher", "voucher_line", "import_batch", "import_row"];
+  "business_profile", "business_owner", "account_role_map", "bank_account", "voucher", "voucher_line", "import_batch", "import_row", "import_source"];
 // Ledger safeguards that must exist (migration 20261209120000_ledger_core).
 const LEDGER_TRIGGERS = ["journal_entry_guard", "journal_line_guard", "journal_entry_balanced", "journal_line_balanced",
   "account_guard", "fiscal_year_guard", "accounting_period_guard",
-  "voucher_guard", "voucher_line_guard", "import_batch_guard", "account_role_map_guard", "bank_account_guard"];
+  "voucher_guard", "voucher_line_guard", "import_batch_guard", "account_role_map_guard", "bank_account_guard", "business_owner_guard"];
 
 async function main() {
   const args = process.argv.slice(2);

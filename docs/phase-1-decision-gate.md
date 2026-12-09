@@ -1,6 +1,6 @@
 # Phase 1 — Accounting decision gate
 
-Version 1 (2026-12-09). Decisions C-1…C-7 (`docs/15-open-questions.md`) mapped against the Phase 1 brief.
+Version 2 (2026-12-09, business requirements update). Version 1 (2026-12-09). Decisions C-1…C-7 (`docs/15-open-questions.md`) mapped against the Phase 1 brief.
 Detailed owner questionnaire: `docs/phase-1-questionnaire-gu.md`. The short list in §3 is the minimum needed now.
 
 **Rule.** Nothing below that is marked "owner" or "CA" is assumed in code. Until it is answered, the capability is built as a mechanism, left switched off (policy key with no value), and the entry point is not shown.
@@ -12,6 +12,26 @@ Detailed owner questionnaire: `docs/phase-1-questionnaire-gu.md`. The short list
 - Labour (later phases): direct and thekedar; daily, hourly, piece-rate, monthly and contract wages.
 - Business and personal books are separate. Personal spending never affects business P&L.
 - Old business data will be migrated. The format is not assumed; nothing unverified is imported.
+
+## 1a. Answer status (business requirements update, 2026-12-09)
+
+The first contractor answered part of the questionnaire. The question identifiers Q1–Q10 are the rows of the matrix in §2 (the same numbering as §3); no remapping was needed.
+
+| Q | Topic | Answer received | Status | Still open |
+|---|---|---|---|---|
+| Q1 | Legal structure | "Unknown" | **Unresolved** | The actual registered form. The wizard stores an explicit *Not decided yet* state; it is never read as proprietorship or partnership. |
+| Q2 | Owners | "Multiple owners" | **Partially resolved** | Exact count, roles, legal ownership %, capital, profit and loss sharing, authorities, and the allocation policy. Multiple owners do **not** imply a partnership. |
+| Q3 | GST | "Unknown" | **Unresolved** | Registration status, GSTIN, scheme. The wizard stores *Not decided yet*; it is never read as registered or unregistered. |
+| Q4 | Accounting basis / revenue recognition | — | **Unresolved** | CA answer. |
+| Q5 | Owner-paid business expenses | — | **Unresolved** | Reimbursable (payable) or capital. The owner-paid entry stays disabled. |
+| Q6 | Financial year and cutover date | — | **Unresolved** | The April–March suggestion is shown as a suggestion only. |
+| Q7 | Historical records | "Mixed sources" | **Partially resolved** | Which sources actually exist, their formats, years covered, and sample files. |
+| Q8 | Opening balances | — | **Unresolved** | Source and responsible person. |
+| Q9 | Labour settlement | — | **Unresolved** | Phase 4. |
+| Q10 | Hosting, retention, key custody | — | **Unresolved** | Before Phase 2 staging. |
+
+**No gate changed.** G1 (needs Q1 + Q2 + CA), G3 (Q5), G4 (Q3), G6 (Q6–Q8 + samples) all remain closed. Product support for a configurable option never closes a gate.
+Consequences built into the product: a legal-form chart template cannot be created while the structure is *Not decided yet*; GST tax accounts cannot be created while GST is *Not decided yet*; stakeholders can be recorded as drafts with role *To be confirmed* before the structure is known (docs/stakeholder-model.md); historical sources can be registered and staged but not posted (docs/migration-foundation.md).
 
 ## 2. Decision matrix
 

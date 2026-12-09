@@ -23,6 +23,7 @@ async function account(tx: Tx, orgId: string, id: string) {
 async function ownerAccount(tx: Tx, orgId: string, ownerId: string, kind: "CAPITAL" | "CURRENT" | "DRAWINGS") {
   const owner = await tx.businessOwner.findFirst({ where: { id: ownerId, organizationId: orgId, isActive: true } });
   if (!owner) throw new AppError("VALIDATION", "voucher_owner_unknown");
+  if (owner.recordStatus !== "CONFIRMED") throw new AppError("CONFLICT", "voucher_owner_unconfirmed");
   return resolveRole(tx, orgId, ownerRole(kind, owner.id));
 }
 
@@ -76,6 +77,14 @@ export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw:
       if (treatment === "CAPITAL" && profile?.legalStructure === "PRIVATE_LIMITED") throw new AppError("CONFLICT", "voucher_not_for_structure");
       const credit = await ownerAccount(tx, orgId, p.ownerId as string, treatment === "PAYABLE" ? "CURRENT" : "CAPITAL");
       return { header, lines: [L(exp.id, "dr", exp.accountClass === "EXPENSE" ? site : null), L(credit, "cr")] };
+    }
+    case "OWNER_REIMBURSE": {
+      const m = await account(tx, orgId, p.moneyAccountId as string);
+      if (!isMoneyGroup(m.groupKey)) throw new AppError("VALIDATION", "voucher_money_account_required");
+      const treatment = await getPolicy(tx, orgId, "owner.paidExpenseTreatment", p.voucherDate);
+      if (treatment !== "PAYABLE") throw new AppError("CONFLICT", "voucher_gate_closed");
+      const current = await ownerAccount(tx, orgId, p.ownerId as string, "CURRENT");
+      return { header, lines: [L(current, "dr"), L(m.id, "cr")] };
     }
     case "MANUAL_JOURNAL": {
       const lines = (p.lines as { accountId: string; debit: string; credit: string; siteId?: string | null; narration?: string | null }[]).map((l) => ({

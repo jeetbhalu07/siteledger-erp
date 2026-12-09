@@ -398,7 +398,22 @@
     "voucher_self_approval": "Someone else must approve an entry you prepared.",
     "voucher_use_owner_entry": "Use the owner money entry for this account.",
     "voucher_use_reverse": "A saved entry cannot be cancelled; undo it instead.",
-    "voucher_use_transfer": "Between two cash/bank accounts, use Transfer."
+    "voucher_use_transfer": "Between two cash/bank accounts, use Transfer.",
+    "import_needs_review": "Someone must check these rows against the original papers first.",
+    "import_overlap_existing_entries": "Entries already exist before this date, so opening balances would count them twice.",
+    "import_possible_duplicates": "Some rows look the same as rows from another source. Check them and confirm.",
+    "import_review_approve_same_person": "The person who checked AI-read rows cannot also approve them.",
+    "import_source_archived": "This source is closed.",
+    "import_strategy_mismatch": "The approved migration plan does not use opening balances.",
+    "import_warn_possible_duplicate": "Looks the same as a row from another source.",
+    "setup_dates_order": "The end date must be after the start date.",
+    "setup_gst_undecided": "GST status is not decided yet.",
+    "setup_issue_history": "Old records: plan not approved yet.",
+    "setup_issue_loss_shares": "Loss shares must be given for every partner and add up to 100%.",
+    "setup_issue_ownership_total": "Ownership adds up to more than 100%.",
+    "setup_issue_stakeholder_draft": "Some people are still drafts. Confirm or turn them off.",
+    "setup_structure_undecided": "Business type is not decided yet.",
+    "voucher_owner_unconfirmed": "Confirm this person in setup first."
   },
   "audit": {
     "title": "Audit log",
