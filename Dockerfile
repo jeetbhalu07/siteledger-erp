@@ -20,7 +20,8 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 FROM deps AS build
 COPY . .
 ENV NODE_ENV=production
-RUN npm run build
+# public/ holds optional static assets; git does not keep an empty directory, so make sure it exists for the app stage.
+RUN mkdir -p public && npm run build
 
 # ── one-shot tools (migrate / jobs:setup / seed) ──
 FROM build AS tools
