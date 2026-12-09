@@ -75,12 +75,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # The "docker" driver builds with BuildKit straight into the daemon's image store: no second copy via --load
+      # (the runner's ~14 GB disk ran out in run 48241139374 with the docker-container driver + a rebuild in the smoke test).
       - uses: docker/setup-buildx-action@v3
+        with: { driver: docker }
+      - name: Free runner disk (preinstalled toolchains this job does not use)
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Build images (BuildKit)
         run: |
-          docker buildx build --load --target app -t siteledger-app:ci .
-          docker buildx build --load --target worker -t siteledger-worker:ci .
-          docker buildx build --load --target tools -t siteledger-tools:ci .
+          for t in app worker tools; do
+            docker buildx build --target "$t" -t "siteledger-$t:ci" -t "siteledger-$t:latest" .
+          done
       - run: docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep siteledger
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with: { image-ref: "siteledger-app:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
@@ -88,5 +96,8 @@ jobs:
         with: { image-ref: "siteledger-worker:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with: { image-ref: "siteledger-tools:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
-      - name: Full-stack container smoke test
+      - name: Full-stack container smoke test (the images scanned above)
+        env: { SMOKE_PREBUILT: "1" }
         run: scripts/smoke-stack.sh
+      - if: always()
+        run: df -h /

@@ -35,12 +35,15 @@ ENV NODE_ENV=production
 RUN mkdir -p public && npm run build
 
 # ── one-shot tools (migrate / jobs:setup / seed) ──
-# Same package-manager removal as the runtime base; the project's own CLIs (prisma, tsx) run from node_modules/.bin.
-FROM build AS tools
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+# Sources + dependencies + generated Prisma client only: no Next.js build output (not used by migrations, jobs setup or
+# the seed). Same package-manager removal as the runtime base; the project's own CLIs (prisma, tsx) run from node_modules/.bin.
+FROM deps AS tools
+COPY . .
+RUN ./node_modules/.bin/prisma generate \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
            /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
-ENV PATH=/app/node_modules/.bin:$PATH
+ENV NODE_ENV=production PATH=/app/node_modules/.bin:$PATH
 USER node
 CMD ["sh", "-c", "prisma migrate deploy && tsx --conditions=react-server scripts/jobs-setup.ts"]
 

@@ -29,7 +29,14 @@ C() { "${DC[@]}" -p siteledger-smoke -f docker/compose.prod.yml -f "$WORK/overri
 cleanup() { C down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 
-C up -d --build --wait --wait-timeout 300
+# SMOKE_PREBUILT=1 (CI): use the images already built and Trivy-scanned in this job (tagged siteledger-{app,worker,tools}:latest)
+# instead of building them a second time.
+if [[ "${SMOKE_PREBUILT:-}" == "1" ]]; then
+  for i in app worker tools; do docker image inspect "siteledger-$i:latest" >/dev/null || { echo "Missing image siteledger-$i:latest" >&2; exit 1; }; done
+  C up -d --no-build --wait --wait-timeout 300
+else
+  C up -d --build --wait --wait-timeout 300
+fi
 FAIL=0
 check() { if [[ "$2" == "$3" ]]; then echo "PASS  $1"; else echo "FAIL  $1 (expected '$3', got '$2')"; FAIL=1; fi; }
 B=https://localhost:8443
