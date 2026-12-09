@@ -226,8 +226,8 @@ export function ownerRegisterIssues(structure: LegalStructure | null, owners: Ow
 
 // ───────────────────────── Setup status, gates, activation ─────────────────────────
 
-export const SETUP_STEPS = ["profile", "structure", "owners", "gst", "year", "money", "accounts", "history", "review"] as const;
-export type SetupStep = (typeof SETUP_STEPS)[number];
+import { SETUP_STEPS, type SetupStep } from "./steps";
+export { SETUP_STEPS, type SetupStep };
 /** done · todo (nothing recorded) · undecided (explicitly "not decided yet") · optional. */
 export type StepState = "done" | "todo" | "undecided" | "optional";
 export type Waiting = "OWNER" | "CA";

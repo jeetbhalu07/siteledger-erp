@@ -4,6 +4,58 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-09 — Session 7: Business requirements update (undecided structure/GST, multiple owners, mixed sources)
+
+**Input** (owner, 2026-12-09):
+- legal structure unknown; multiple owners (count not confirmed); GST unknown; historical records from mixed sources;
+- earlier requirements unchanged.
+- Recorded in `docs/phase-1-decision-gate.md` §1a: Q2 and Q7 partially resolved, everything else unresolved. **No gate changed.**
+
+**Done** (branch `phase-1/accounting-engine`)
+- Migration `20261209160000_stakeholders_sources_undecided`:
+  - `UNDECIDED` business type; roles `TO_BE_CONFIRMED`/`OTHER`;
+  - stakeholder fields: contact, dates, linked user with same-org FK, ownership %, agreed capital, profit share, loss share, authorities, DRAFT/CONFIRMED;
+  - `import_source`; batch extraction method, review and archive state; row `source_ref` and warnings;
+  - DB checks: ranges, confirmed role, review before approval; triggers: no stakeholder delete, archived batches frozen.
+- Services:
+  - GST `{status: UNDECIDED}`;
+  - drafts before the structure is known, `confirmOwner`;
+  - the chart refuses an undecided type or GST and creates per-person accounts only for confirmed people;
+  - `OWNER_REIMBURSE` intent;
+  - owner-wise ledger metrics (`metrics/owners.ts`);
+  - import sources, `stageManual`, review / approve separation, cross-source duplicate warnings, archive, opening-vs-history overlap guard, strategy check.
+- UI:
+  - 9-step resumable wizard at `/settings/business` (Settings → Business setup, permission `business.setup`);
+  - shows done / to do / not decided yet / waiting for owner / waiting for CA / needed before switching on;
+  - en and gu, mobile and desktop, light and dark;
+  - screenshots in `docs/screenshots/phase-1/`.
+- Actions: `src/features/business/actions.ts` (13 actions via `defineAction`; CA approval and activation need step-up), plus matrix rows.
+- Docs:
+  - `docs/stakeholder-model.md`, `docs/migration-foundation.md`;
+  - ADR-0029/0030/0031;
+  - Phase 1 permission table in doc 11;
+  - `docs/testing/phase-1-test-report.md`.
+
+**Not done / gated**
+- Pages still missing:
+  - account list management;
+  - cash/bank balances;
+  - entries (money in/out/transfer forms, approvals);
+  - reports and CSV export;
+  - import upload/mapping/review;
+  - month lock/reopen.
+- Real values for Q1–Q10 are not set. The contractor's org must not be activated until Q1, Q2, Q3 and the CA approval exist.
+- Phase 0 owner acceptance is still not recorded. PR #2 is still open, so the Phase 1 PR is not opened.
+
+**Next steps**
+1. Entries pages (simple money in/out/transfer, drafts, approval queue, undo), reusing `src/modules/vouchers`.
+2. Account list and cash/bank pages; reports pages via the metric registry, plus CSV export.
+3. Import pages (sources → upload → mapping → row review → approve), keeping post disabled until G6.
+4. Month lock/reopen page; advanced-only message namespace for accounting terms.
+5. Phase 1 completion report.
+
+---
+
 ## 2026-12-09 — Session 6: Phase 1 started (policy-neutral ledger core)
 
 **Done** (branch `phase-1/accounting-engine`, based on `phase-0/signoff-docs` / PR #2 so the docs don't conflict)

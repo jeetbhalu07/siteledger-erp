@@ -35,6 +35,22 @@
 | Site close / reopen | ✔ | ✔ | close prep | — | — | — |
 | Reports export | ✔ | ✔ | ✔ | own sites (ops) | — | configurable |
 
+- **Phase 1 permissions (as built, `src/server/authz/permissions.ts` + `system-roles.ts`; enforced by `tests/integration/authz-matrix.test.ts`):**
+
+| Permission | Used by | Super Admin | Owner | Accountant | Supervisor | Data Entry | Read-only |
+|---|---|---|---|---|---|---|---|
+| `business.setup` | Business setup wizard: profile, business type, people (create/edit/confirm/turn off) | ✔ | ✔ | — | — | — | — |
+| `accounting.policy.manage` | GST status, record CA approval of the account list*, switch on accounts* | ✔ | ✔ | — | — | — | — |
+| `period.manage` | Year start month, create year, lock/reopen months | ✔ | ✔ | ✔ | — | — | — |
+| `cashbank.manage` | Cash and bank accounts | ✔ | ✔ | ✔ | — | — | — |
+| `coa.read` / `coa.manage` | Account list view / create list, add or edit accounts | ✔ | ✔ | ✔ | — | — | — |
+| `voucher.read` / `voucher.create` | Entries: view / draft | ✔ | ✔ | ✔ | — | ✔ | — |
+| `voucher.approve` / `voucher.post` / `voucher.reverse` | Entries: approve (never your own) / save / undo | ✔ | ✔ | ✔ | — | — | — |
+| `import.run` | Register record sources, upload, map, validate, review | ✔ | ✔ | ✔ | — | — | — |
+| `import.approve` | Approve and post an import | ✔ | ✔ | — | — | — | — |
+| `reports.finance.read` | Money reports | ✔ | ✔ | ✔ | — | — | — |
+
+  \* needs a recent password + 2FA confirmation (step-up). Pages a user may not open render "not found". Personal books do not exist yet. They will need separate, explicit per-owner authorization (Phase 3); no business role grants it.
 - **Site scoping**: users with `allSites=false` get `siteScope = assigned IDs`; every query helper (`scopedWhere(ctx)`) injects `siteId IN scope`; entries with no site (office overheads) are hidden from site-scoped users.
 - Approval limits per user; segregation: a user can't approve their own entry.
 - Owner-personal data (drawings, personal register) restricted to Owner/Super Admin.

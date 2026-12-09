@@ -72,14 +72,14 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 ## Phase 1 — Core accounting engine & configurable business setup
 Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [x] M1 Baseline review and accounting decision gate (plan, matrix, 10 Gujarati questions)
-- [ ] M2 Configurable business setup — *backend done (`src/modules/setup`: profile, owner register, policy registry, setup status, activation gate); wizard UI pending*
-- [ ] M3 Chart of accounts — mechanism (real-org provisioning 🛑 G1) — *backend done (groups, draft templates per legal form, provisioning, account management); UI pending*
+- [ ] M2 Configurable business setup — *backend + 9-step resumable wizard at `/settings/business` done ("not decided yet" for business type and GST, draft stakeholders, CA-approval record, activation with step-up); E2E `phase1.spec.ts`. Open: real values (Q1–Q3 unresolved)*
+- [ ] M3 Chart of accounts — mechanism (real-org provisioning 🛑 G1) — *backend done; creation + CA-approval record in the wizard; account list management page pending*
 - [x] M4 Financial years and periods — engine + DB guards (lock/reopen audited); UI and permissions in M10/M11
 - [x] M5 Central journal and posting engine — `src/modules/ledger`, migrations `20261209120000_ledger_core` + `…120100_ledger_request_hash`, ADR-0028; 21 integration + 7 unit tests (scenarios A–K)
-- [ ] M6 Voucher management (owner intents 🛑 G1/G3) — *backend done (intents, lifecycle, approval, reverse); UI pending*
-- [ ] M7 Cash and bank management — *backend done; UI pending*
-- [ ] M8 Opening balances and migration foundation (activation 🛑 G6) — *staging backend done (CSV/XLSX, mapping, validation, duplicates, approval, G6-gated opening commit); UI pending*
-- [ ] M9 Foundational financial reports — *metric functions done (`src/modules/reports/metrics/ledger.ts`); pages and export pending*
+- [ ] M6 Voucher management (owner intents 🛑 G1/G3) — *backend done (intents incl. owner reimbursement, lifecycle, approval, reverse; owner entries need confirmed stakeholders); UI pending*
+- [ ] M7 Cash and bank management — *backend done; add cash/bank in the wizard; balances page pending*
+- [ ] M8 Opening balances and migration foundation (activation 🛑 G6) — *source-independent staging done (sources, provenance, manual/transcribed/AI rows with review, cross-source duplicate flags, archive, overlap guard, G6-gated opening commit; `docs/migration-foundation.md`, ADR-0031); source registration in the wizard; upload/review UI pending*
+- [ ] M9 Foundational financial reports — *metric functions done (`metrics/ledger.ts`, owner-wise `metrics/owners.ts`); pages and export pending*
 - [ ] M10 Permissions and security review
 - [ ] M11 UI/UX and localization review
 - [ ] M12 Automated testing and CI verification
