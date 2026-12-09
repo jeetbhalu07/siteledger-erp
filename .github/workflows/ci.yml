@@ -6,19 +6,7 @@ permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 
 env:
-  NODE_ENV: test
   NEXT_TELEMETRY_DISABLED: "1"
-  # Throwaway credentials for the CI-only database service. Not used anywhere else.
-  OWNER_PW: ci_owner_only
-  APP_PW: ci_app_only
-  TEST_MIGRATION_DATABASE_URL: postgresql://siteledger_owner:ci_owner_only@localhost:5432/siteledger_test
-  TEST_DATABASE_URL: postgresql://siteledger_app:ci_app_only@localhost:5432/siteledger_test
-  MIGRATION_DATABASE_URL: postgresql://siteledger_owner:ci_owner_only@localhost:5432/siteledger_test
-  DATABASE_URL: postgresql://siteledger_app:ci_app_only@localhost:5432/siteledger_test
-  STORAGE_DRIVER: local
-  STORAGE_LOCAL_DIR: ./storage-test
-  APP_URL: http://localhost:3100
-  AUTH_TRUST_HOST: "true"
 
 jobs:
   secrets-scan:
@@ -31,6 +19,21 @@ jobs:
 
   verify:
     runs-on: ubuntu-latest
+    # Test-database settings belong to this job only: a workflow-level APP_URL leaked into the smoke stack (compose
+    # gives the shell environment precedence over --env-file) and broke its CSRF origin check (run 48242988072).
+    env:
+      NODE_ENV: test
+      # Throwaway credentials for the CI-only database service. Not used anywhere else.
+      OWNER_PW: ci_owner_only
+      APP_PW: ci_app_only
+      TEST_MIGRATION_DATABASE_URL: postgresql://siteledger_owner:ci_owner_only@localhost:5432/siteledger_test
+      TEST_DATABASE_URL: postgresql://siteledger_app:ci_app_only@localhost:5432/siteledger_test
+      MIGRATION_DATABASE_URL: postgresql://siteledger_owner:ci_owner_only@localhost:5432/siteledger_test
+      DATABASE_URL: postgresql://siteledger_app:ci_app_only@localhost:5432/siteledger_test
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: ./storage-test
+      APP_URL: http://localhost:3100
+      AUTH_TRUST_HOST: "true"
     timeout-minutes: 30
     services:
       postgres:

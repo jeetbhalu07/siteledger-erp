@@ -24,6 +24,9 @@ AUTH_SECRET=$(openssl rand -base64 32)
 ENCRYPTION_KEY=$(openssl rand -base64 32)
 TLS_CERT_DIR=$PWD/$WORK/tls
 ENV
+# Compose gives the caller's environment precedence over --env-file: clear every variable the compose file
+# interpolates, so only the generated smoke values above are used (a CI-wide APP_URL once leaked in this way).
+for v in $(grep -oE '\$\{[A-Z0-9_]+' docker/compose.prod.yml | cut -c3- | sort -u); do unset "$v"; done
 printf 'services:\n  nginx:\n    ports: !override ["8080:80", "8443:443"]\n' > "$WORK/override.yml"
 C() { "${DC[@]}" -p siteledger-smoke -f docker/compose.prod.yml -f "$WORK/override.yml" --env-file "$WORK/env" "$@"; }
 cleanup() { C down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$WORK"; }
