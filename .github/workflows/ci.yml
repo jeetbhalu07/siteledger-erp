@@ -80,10 +80,13 @@ jobs:
         run: |
           docker buildx build --load --target app -t siteledger-app:ci .
           docker buildx build --load --target worker -t siteledger-worker:ci .
+          docker buildx build --load --target tools -t siteledger-tools:ci .
       - run: docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep siteledger
       - uses: aquasecurity/trivy-action@0.28.0
         with: { image-ref: "siteledger-app:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
       - uses: aquasecurity/trivy-action@0.28.0
         with: { image-ref: "siteledger-worker:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
+      - uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "siteledger-tools:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
       - name: Full-stack container smoke test
         run: scripts/smoke-stack.sh

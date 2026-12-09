@@ -7,6 +7,7 @@ export type E2ECreds = {
   newcomer: { email: string; password: string };
   viewer: { email: string; password: string };
   otherOrgMembershipId: string;
+  xss: { email: string; password: string; totpSecret: string; memberMembershipId: string };
 };
 
 export function creds(): E2ECreds {

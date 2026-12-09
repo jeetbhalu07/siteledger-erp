@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { withTenantTx } from "@/server/db";
-import { recordAudit, verifyAuditChain } from "@/server/audit/service";
+import { db, withTenantTx } from "@/server/db";
+import { recordAudit, verifyAllAuditChains, verifyAuditChain } from "@/server/audit/service";
 import { createOrg, ownerDb } from "../support/fixtures";
 
 afterAll(async () => {
@@ -18,6 +18,19 @@ describe("audit log", () => {
     expect(rows.map((r) => Number(r.seq))).toEqual([1, 2, 3, 4]);
     for (let i = 1; i < rows.length; i++) expect(rows[i]!.prevHash).toBe(rows[i - 1]!.hash);
     expect(await verifyAuditChain(ownerDb, org.id)).toMatchObject({ checked: 4, brokenSeq: null });
+  });
+
+  it("lets a tenant verify only its own chain; the system job still verifies all (F-05)", async () => {
+    const { org: a, admin } = await createOrg("Audit scope A");
+    const { org: b } = await createOrg("Audit scope B");
+    const scope = { orgId: a.id, userId: admin.user.id };
+    await expect(withTenantTx(scope, (tx) => verifyAuditChain(tx, a.id))).resolves.toMatchObject({ brokenSeq: null });
+    await expect(withTenantTx(scope, (tx) => verifyAuditChain(tx, b.id))).rejects.toThrow(/tenant context/u);
+    await expect(withTenantTx(scope, (tx) => verifyAuditChain(tx, "platform"))).rejects.toThrow(/tenant context/u);
+    // No tenant context (app role, as the nightly worker runs): every chain, including other orgs and platform.
+    expect(await verifyAuditChain(db, b.id)).toMatchObject({ brokenSeq: null });
+    const all = await verifyAllAuditChains();
+    expect(all.map((r) => r.chainKey)).toEqual(expect.arrayContaining([a.id, b.id]));
   });
 
   it("removes secrets before storing", async () => {

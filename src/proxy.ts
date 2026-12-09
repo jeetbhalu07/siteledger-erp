@@ -11,7 +11,25 @@ const PUBLIC_PATHS = new Set(["login"]);
  * This is NOT the security boundary: every page, action and route re-validates the session
  * against the database (src/server/auth/session.ts).
  */
+/**
+ * Cross-site server-action POSTs (Origin host ≠ forwarded host / host — the same comparison Next.js makes) are
+ * answered 403 here. Next.js would also refuse them, but with a 500 that pollutes the error logs (audit F-07).
+ * Requests without an Origin header are left to Next.js' own handling.
+ */
+function isCrossOriginAction(request: NextRequest) {
+  if (request.method !== "POST" || !request.headers.has("next-action")) return false;
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || request.headers.get("host");
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return true;
+  }
+}
+
 export function proxy(request: NextRequest) {
+  if (isCrossOriginAction(request)) return new NextResponse("Forbidden", { status: 403 });
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   request.headers.set("x-request-id", requestId);
 

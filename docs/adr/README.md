@@ -20,7 +20,7 @@
 | [0016](0016-multi-tenant-isolation-with-postgresql-rls.md) | Organization isolation with PostgreSQL row-level security | Accepted |
 | [0017](0017-credentials-auth-with-database-sessions.md) | Credentials sign-in with database-backed sessions and a two-step challenge | Accepted |
 | [0018](0018-nextjs-cache-components.md) | Next.js 16 Cache Components and partial prerendering | Accepted |
-| [0019](0019-csp-without-nonces.md) | Content Security Policy without nonces | Accepted |
+| [0019](0019-csp-without-nonces.md) | Content Security Policy without nonces (hardened 2026-12-09) | Accepted |
 | [0020](0020-proxied-encrypted-uploads.md) | Uploads proxied through the app and encrypted at rest | Accepted |
 | [0021](0021-utc-database-sessions.md) | Database sessions run in UTC | Accepted |
 | [0022](0022-native-postgres-for-development-and-infrastructure-isolation.md) | Native PostgreSQL for development; strict infrastructure isolation | Accepted |
