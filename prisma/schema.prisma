@@ -1,4 +1,4 @@
-// SiteLedger ERP — Phase 0 schema (foundation only: no accounting tables).
+// SiteLedger ERP schema. Phase 0 foundation + Phase 1 ledger core (books, accounts, periods, journal).
 // Conventions: UUIDv7 ids, snake_case tables/columns, timestamptz for events.
 // Tenant tables carry organization_id and are protected by PostgreSQL row-level
 // security (see the RLS migration). The application connects as a non-owner role.
@@ -43,18 +43,18 @@ model User {
 }
 
 model Session {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  userId         String    @map("user_id") @db.Uuid
-  activeOrgId    String?   @map("active_org_id") @db.Uuid
-  mfaVerified    Boolean   @default(false) @map("mfa_verified")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastSeenAt     DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
-  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
-  stepUpAt       DateTime? @map("step_up_at") @db.Timestamptz(3)
-  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
-  revokedReason  String?   @map("revoked_reason")
-  ip             String?
-  userAgent      String?   @map("user_agent")
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  activeOrgId   String?   @map("active_org_id") @db.Uuid
+  mfaVerified   Boolean   @default(false) @map("mfa_verified")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  stepUpAt      DateTime? @map("step_up_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?   @map("revoked_reason")
+  ip            String?
+  userAgent     String?   @map("user_agent")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -129,6 +129,9 @@ model Organization {
   sites       Site[]
   attachments Attachment[]
   policies    PolicySetting[]
+  books       Book[]
+  fiscalYears FiscalYear[]
+  sequences   NumberSequence[]
 
   @@map("organization")
 }
@@ -215,8 +218,10 @@ model Site {
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   members      MembershipSite[]
+  journalLines JournalLine[]
 
   @@unique([organizationId, code])
+  @@unique([organizationId, id])
   @@map("site")
 }
 
@@ -313,4 +318,219 @@ model AuditLog {
   @@index([organizationId, entity, entityId])
   @@index([actorUserId, at])
   @@map("audit_log")
+}
+
+// ───────────────────────── Phase 1: ledger core ─────────────────────────
+// Invariants are enforced in the database (migration 20261209120000_ledger_core):
+// balanced entries with ≥ 2 lines, one-sided non-negative lines, immutability of posted
+// entries, locked-period rejection, book consistency, P&L guard and tenant-consistent
+// composite foreign keys. Only src/modules/ledger writes journal_entry / journal_line.
+
+enum BookKind {
+  BUSINESS
+  OWNER_PERSONAL
+}
+
+/// A set of books. One BUSINESS book per organization; optional personal books per owner (ADR-0010).
+model Book {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  kind              BookKind
+  name              String
+  /// Owner (membership) whose personal book this is; null for the business book.
+  ownerMembershipId String?  @map("owner_membership_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  accounts     Account[]
+  entries      JournalEntry[]
+
+  @@unique([organizationId, id])
+  @@map("book")
+}
+
+enum AccountClass {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Account {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  bookId         String        @map("book_id") @db.Uuid
+  code           String
+  name           String
+  nameGu         String?       @map("name_gu")
+  accountClass   AccountClass  @map("account_class")
+  /// Account group key from the group registry (cash, bank, receivable, …).
+  groupKey       String        @map("group_key")
+  parentId       String?       @map("parent_id") @db.Uuid
+  description    String?
+  isSystem       Boolean       @default(false) @map("is_system")
+  /// Group/heading account: cannot receive postings.
+  isGroup        Boolean       @default(false) @map("is_group")
+  status         AccountStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  book     Book          @relation(fields: [organizationId, bookId], references: [organizationId, id], onDelete: Restrict)
+  parent   Account?      @relation("AccountTree", fields: [organizationId, parentId], references: [organizationId, id], onDelete: Restrict)
+  children Account[]     @relation("AccountTree")
+  lines    JournalLine[]
+
+  @@unique([organizationId, bookId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, bookId, accountClass])
+  @@map("account")
+}
+
+enum FiscalYearStatus {
+  OPEN
+  CLOSED
+}
+
+enum PeriodStatus {
+  OPEN
+  LOCKED
+}
+
+model FiscalYear {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  /// Display label, e.g. "2026-27".
+  label          String
+  startDate      DateTime         @map("start_date") @db.Date
+  endDate        DateTime         @map("end_date") @db.Date
+  status         FiscalYearStatus @default(OPEN)
+  closedAt       DateTime?        @map("closed_at") @db.Timestamptz(3)
+  closedById     String?          @map("closed_by_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  periods      AccountingPeriod[]
+
+  @@unique([organizationId, startDate])
+  @@unique([organizationId, label])
+  @@unique([organizationId, id])
+  @@map("fiscal_year")
+}
+
+model AccountingPeriod {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  fiscalYearId   String       @map("fiscal_year_id") @db.Uuid
+  /// 1…12 within the financial year.
+  periodNo       Int          @map("period_no")
+  startDate      DateTime     @map("start_date") @db.Date
+  endDate        DateTime     @map("end_date") @db.Date
+  status         PeriodStatus @default(OPEN)
+  lockedAt       DateTime?    @map("locked_at") @db.Timestamptz(3)
+  lockedById     String?      @map("locked_by_id") @db.Uuid
+
+  fiscalYear FiscalYear     @relation(fields: [organizationId, fiscalYearId], references: [organizationId, id], onDelete: Restrict)
+  entries    JournalEntry[]
+
+  @@unique([fiscalYearId, periodNo])
+  @@unique([organizationId, id])
+  @@index([organizationId, startDate])
+  @@map("accounting_period")
+}
+
+enum VoucherType {
+  RECEIPT
+  PAYMENT
+  CONTRA
+  JOURNAL
+  OPENING
+  REVERSAL
+}
+
+enum EntryStatus {
+  POSTED
+  REVERSED
+}
+
+model JournalEntry {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  organizationId  String      @map("organization_id") @db.Uuid
+  bookId          String      @map("book_id") @db.Uuid
+  periodId        String      @map("period_id") @db.Uuid
+  /// Transaction date (business date, Asia/Kolkata).
+  entryDate       DateTime    @map("entry_date") @db.Date
+  voucherType     VoucherType @map("voucher_type")
+  voucherNumber   String      @map("voucher_number")
+  /// Posting intent (e.g. MONEY_IN, TRANSFER, MANUAL_JOURNAL); drives the P&L guard.
+  intent          String
+  affectsPnl      Boolean     @map("affects_pnl")
+  narration       String?
+  sourceType      String?     @map("source_type")
+  sourceId        String?     @map("source_id")
+  idempotencyKey  String      @map("idempotency_key")
+  /// sha256 of the canonical request; a replay with the same key but other content is rejected.
+  requestHash     String      @map("request_hash")
+  /// Control totals fixed at posting; the deferred check proves the lines match them,
+  /// so lines cannot be added to an entry after its transaction commits.
+  lineCount       Int         @map("line_count")
+  totalAmount     Decimal     @map("total_amount") @db.Decimal(18, 2)
+  status          EntryStatus @default(POSTED)
+  reversalOfId    String?     @map("reversal_of_id") @db.Uuid
+  templateVersion String?     @map("template_version")
+  postedById      String      @map("posted_by_id") @db.Uuid
+  postedAt        DateTime    @default(now()) @map("posted_at") @db.Timestamptz(3)
+  approvedById    String?     @map("approved_by_id") @db.Uuid
+  approvedAt      DateTime?   @map("approved_at") @db.Timestamptz(3)
+
+  book       Book             @relation(fields: [organizationId, bookId], references: [organizationId, id], onDelete: Restrict)
+  period     AccountingPeriod @relation(fields: [organizationId, periodId], references: [organizationId, id], onDelete: Restrict)
+  reversalOf JournalEntry?    @relation("Reversal", fields: [organizationId, reversalOfId], references: [organizationId, id], onDelete: Restrict)
+  reversedBy JournalEntry?    @relation("Reversal")
+  lines      JournalLine[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@unique([organizationId, reversalOfId])
+  @@unique([organizationId, voucherType, voucherNumber])
+  @@unique([organizationId, id])
+  @@index([organizationId, bookId, entryDate])
+  @@map("journal_entry")
+}
+
+model JournalLine {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  entryId        String  @map("entry_id") @db.Uuid
+  lineNo         Int     @map("line_no")
+  accountId      String  @map("account_id") @db.Uuid
+  debit          Decimal @default(0) @db.Decimal(18, 2)
+  credit         Decimal @default(0) @db.Decimal(18, 2)
+  siteId         String? @map("site_id") @db.Uuid
+  narration      String?
+
+  entry   JournalEntry @relation(fields: [organizationId, entryId], references: [organizationId, id], onDelete: Restrict)
+  account Account      @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Restrict)
+  site    Site?        @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([entryId, lineNo])
+  @@index([organizationId, accountId])
+  @@index([organizationId, siteId])
+  @@map("journal_line")
+}
+
+/// Gap-free counters (e.g. "RECEIPT:2026-27"). Incremented inside the posting transaction.
+model NumberSequence {
+  organizationId String @map("organization_id") @db.Uuid
+  key            String
+  next           BigInt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, key])
+  @@map("number_sequence")
 }

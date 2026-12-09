@@ -45,3 +45,9 @@ export function formatINR(
   if (gujaratiDigits) text = text.replace(/\d/gu, (d) => GUJARATI_DIGITS[Number(d)]!);
   return `${negative ? "-" : ""}${symbol ? "₹" : ""}${text}`;
 }
+
+/** Canonical wire/DB form of an amount: rounded HALF_UP to paise, plain digits ("1234.50"). Not for display. */
+export function moneyString(value: string | Money | { toString(): string }): string {
+  const m = typeof value === "string" ? money(value) : money(value.toString());
+  return roundMoney(m).toFixed(2);
+}

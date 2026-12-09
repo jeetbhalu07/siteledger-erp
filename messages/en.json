@@ -292,7 +292,21 @@
     "notFoundBody": "The page you are looking for doesn't exist or you don't have access to it.",
     "required": "This field is required.",
     "invalidEmail": "Enter a valid email address.",
-    "invalidPhone": "Enter a valid 10-digit mobile number."
+    "invalidPhone": "Enter a valid 10-digit mobile number.",
+    "ledger_amount_format": "Enter an amount in rupees with at most 2 decimals.",
+    "ledger_date_format": "Enter a valid date.",
+    "ledger_too_few_lines": "An entry needs at least two lines.",
+    "ledger_line_one_side": "Each line needs an amount on one side only.",
+    "ledger_unbalanced": "The two sides do not match. Check the amounts.",
+    "ledger_no_period": "No financial year is set up for this date.",
+    "ledger_period_locked": "This month is closed. Ask an authorised person to reopen it.",
+    "ledger_fy_overlap": "This financial year overlaps an existing one.",
+    "ledger_fy_closed": "This financial year is closed.",
+    "ledger_account_unusable": "One of the selected accounts cannot be used here.",
+    "ledger_idempotency_mismatch": "This entry was already sent with different details. Reload and try again.",
+    "ledger_already_reversed": "This entry has already been cancelled.",
+    "ledger_reversal_of_reversal": "A cancellation cannot itself be cancelled. Make a new entry instead.",
+    "ledger_reason_required": "Please give a reason."
   },
   "audit": {
     "title": "Audit log",

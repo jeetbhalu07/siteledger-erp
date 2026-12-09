@@ -74,8 +74,8 @@ Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [x] M1 Baseline review and accounting decision gate (plan, matrix, 10 Gujarati questions)
 - [ ] M2 Configurable business setup
 - [ ] M3 Chart of accounts — mechanism (real-org provisioning 🛑 G1)
-- [ ] M4 Financial years and periods
-- [ ] M5 Central journal and posting engine
+- [x] M4 Financial years and periods — engine + DB guards (lock/reopen audited); UI and permissions in M10/M11
+- [x] M5 Central journal and posting engine — `src/modules/ledger`, migrations `20261209120000_ledger_core` + `…120100_ledger_request_hash`, ADR-0028; 21 integration + 7 unit tests (scenarios A–K)
 - [ ] M6 Voucher management (owner intents 🛑 G1/G3)
 - [ ] M7 Cash and bank management
 - [ ] M8 Opening balances and migration foundation (activation 🛑 G6)

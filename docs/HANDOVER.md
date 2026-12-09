@@ -4,6 +4,33 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-09 — Session 6: Phase 1 started (policy-neutral ledger core)
+
+**Done** (branch `phase-1/accounting-engine`, based on `phase-0/signoff-docs` / PR #2 so the docs don't conflict)
+- M1: `docs/phase-1-plan.md` (M1–M13 reconciled with the roadmap and ADRs) and `docs/phase-1-decision-gate.md` (C-1…C-7 matrix, gates G1–G6, 10 questions in simple Gujarati).
+- M4/M5:
+  - ledger core: `book`, `account`, `fiscal_year`, `accounting_period`, `journal_entry`, `journal_line`, `number_sequence`, with RLS, composite tenant FKs and DB guards (ADR-0028);
+  - engine `src/modules/ledger/service.ts`: `postEntry` (idempotent, gap-free numbering, locked-period check), `reverseEntry`, `createFiscalYear`, `setPeriodStatus` (audited);
+  - FY maths for any start month (`fiscal.ts`); `moneyString()` in `src/lib/money.ts`;
+  - `verify:db` checks the ledger tables and triggers;
+  - 14 new en/gu error messages.
+- Tests: unit 37 (+7), integration 129 (+21, scenarios A–K on synthetic test accounts). Lint + typecheck clean. E2E not re-run locally (no UI change); CI runs it.
+
+**Not done / gated**
+- No UI, no permissions or actions for the ledger yet (M10/M11).
+- No CoA templates provisioned (G1).
+- Personal books blocked by a DB check until Phase 3.
+- Owner intents gated (G1/G3); tax accounts (G4); real opening balances (G6).
+- Phase 0 owner acceptance still pending (not recorded). PR #2 open, CI green.
+
+**Next steps**
+1. M2: business profile + policy registry + owner register + setup wizard.
+2. M3: CoA mechanism (account groups registry, draft templates per legal form, snapshot tests).
+3. M6: voucher documents (draft → posted) + permissions (M10).
+4. M7: cash/bank; M9: reports via the metric registry; M8: import staging.
+
+---
+
 ## 2026-12-09 — Session 5: Phase 0 merged; sign-off documentation; Phase 1 questionnaire
 
 **Done**
