@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { money, type Money } from "@/lib/money";
+import { money, moneyString, type Money } from "@/lib/money";
 import { isValidYmd } from "./fiscal";
 
 /** Money on the wire: a decimal string with at most 2 places. Never a JS number. */
@@ -53,4 +53,17 @@ export function checkLines(lines: { debit: string; credit: string }[]): LineChec
   }
   if (!dr.equals(cr)) return { ok: false, code: "ledger_unbalanced" };
   return { ok: true, total: dr };
+}
+
+/** Running totals of entry lines while they are typed (form assistance; the server still runs checkLines). */
+export function lineTotals(lines: { debit: string; credit: string }[]) {
+  let dr = money("0");
+  let cr = money("0");
+  // Half-typed values ("12.", "abc") count as zero here; the server rejects them properly.
+  const val = (v: string) => (/^\d+(\.\d{0,2})?$/u.test(v.trim()) ? money(v.trim()) : money("0"));
+  for (const l of lines) {
+    dr = dr.plus(val(l.debit ?? ""));
+    cr = cr.plus(val(l.credit ?? ""));
+  }
+  return { totalDebit: moneyString(dr), totalCredit: moneyString(cr), difference: moneyString(dr.minus(cr).abs()), balanced: dr.equals(cr) && !dr.isZero() };
 }

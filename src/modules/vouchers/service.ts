@@ -122,8 +122,16 @@ async function load(tx: Tx, orgId: string, id: string) {
 
 export const draftInput = z.object({ intent: z.string(), payload: z.unknown() });
 
-export async function createDraft(tx: Tx, actor: Actor, input: { intent: string; payload: unknown }) {
+export async function createDraft(tx: Tx, actor: Actor, input: { intent: string; payload: unknown; clientKey?: string | null }) {
   if (!isIntentKey(input.intent)) throw new AppError("VALIDATION", "voucher_intent_unknown");
+  if (input.clientKey) {
+    // A repeated submit of the same form (double tap, network retry) returns the entry already created.
+    const existing = await tx.voucher.findFirst({ where: { organizationId: actor.orgId, clientKey: input.clientKey } });
+    if (existing) {
+      if (existing.intent !== input.intent) throw new AppError("CONFLICT");
+      return existing;
+    }
+  }
   const built = await buildIntent(tx, actor.orgId, input.intent, input.payload);
   const total = totalOf(built.lines);
   const book = await ensureBusinessBook(tx, actor.orgId);
@@ -131,7 +139,7 @@ export async function createDraft(tx: Tx, actor: Actor, input: { intent: string;
     data: {
       organizationId: actor.orgId, bookId: book.id, voucherType: INTENTS[input.intent].voucherType, intent: input.intent,
       voucherDate: new Date(`${built.header.voucherDate}T00:00:00.000Z`), narration: built.header.narration, counterparty: built.header.counterparty,
-      referenceNo: built.header.referenceNo, totalAmount: total, createdById: actor.userId,
+      referenceNo: built.header.referenceNo, totalAmount: total, createdById: actor.userId, clientKey: input.clientKey ?? null,
       lines: { create: built.lines.map((l, i) => ({ lineNo: i + 1, ...l })) },
     },
   });
@@ -159,7 +167,7 @@ export async function updateDraft(tx: Tx, actor: Actor, input: { id: string; ver
   return updated;
 }
 
-async function approvalRequired(tx: Tx, orgId: string) {
+export async function approvalRequired(tx: Tx, orgId: string) {
   return (await getPolicy(tx, orgId, "approval.vouchers"))?.required === true;
 }
 
@@ -238,4 +246,32 @@ export async function deleteDraft(tx: Tx, actor: Actor, id: string) {
   if (v.status !== "DRAFT") throw new AppError("CONFLICT", "voucher_not_draft");
   await tx.voucher.delete({ where: { id } });
   await recordAudit(tx, { ...auditBase(actor), action: "voucher.delete_draft", entity: "voucher", entityId: id, before: { intent: v.intent, total: moneyString(v.totalAmount) } });
+}
+
+/** Loads a voucher's draft payload back into the intent's form shape (for editing a draft). */
+export function payloadFromVoucher(v: { intent: string; voucherDate: Date; narration: string | null; counterparty: string | null; referenceNo: string | null; totalAmount: { toString(): string }; lines: { accountId: string; debit: { toString(): string }; credit: { toString(): string }; siteId: string | null; narration: string | null }[] }) {
+  const base = { voucherDate: toYmd(v.voucherDate), narration: v.narration ?? "", counterparty: v.counterparty ?? "", referenceNo: v.referenceNo ?? "", amount: moneyString(v.totalAmount) };
+  const debitLine = v.lines.find((l) => moneyString(l.debit) !== "0.00");
+  const creditLine = v.lines.find((l) => moneyString(l.credit) !== "0.00");
+  switch (v.intent) {
+    case "MONEY_IN": return { ...base, moneyAccountId: debitLine?.accountId ?? "", otherAccountId: creditLine?.accountId ?? "", siteId: creditLine?.siteId ?? null };
+    case "MONEY_OUT": return { ...base, moneyAccountId: creditLine?.accountId ?? "", otherAccountId: debitLine?.accountId ?? "", siteId: debitLine?.siteId ?? null };
+    case "TRANSFER": return { ...base, fromAccountId: creditLine?.accountId ?? "", toAccountId: debitLine?.accountId ?? "" };
+    case "MANUAL_JOURNAL": return { voucherDate: base.voucherDate, narration: base.narration, referenceNo: base.referenceNo,
+      lines: v.lines.map((l) => ({ accountId: l.accountId, debit: moneyString(l.debit), credit: moneyString(l.credit), siteId: l.siteId, narration: l.narration ?? "" })) };
+    default: return null;
+  }
+}
+
+/**
+ * Finishes an entry in one step, following the organization's approval policy: with approval required it is sent for
+ * approval; otherwise it is recorded through the ledger engine (postVoucher re-checks activation, gates and the period).
+ */
+export async function finishVoucher(tx: Tx, actor: Actor, id: string): Promise<"POSTED" | "PENDING_APPROVAL"> {
+  if (await approvalRequired(tx, actor.orgId)) {
+    await submitVoucher(tx, actor, id);
+    return "PENDING_APPROVAL";
+  }
+  await postVoucher(tx, actor, id);
+  return "POSTED";
 }

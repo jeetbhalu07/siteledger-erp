@@ -18,6 +18,7 @@ const { updateOrganizationAction, setOrganizationLogoAction } = await import("@/
 const { verifyAuditChainAction } = await import("@/features/audit/actions");
 const { setUiModeAction, switchOrganizationAction } = await import("@/features/account/actions");
 const biz = await import("@/features/business/actions");
+const acc = await import("@/features/accounting/actions");
 const { addMember, contextFor, createOrg, ownerDb } = await import("../support/fixtures");
 
 const ROLES = ["super_admin", "owner", "accountant", "site_supervisor", "data_entry", "read_only"] as const;
@@ -49,6 +50,27 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean
   { name: "record CA approval", allowed: ["super_admin", "owner"], call: () => biz.recordChartApprovalAction({ approvedByName: "Matrix CA", approvedOn: "2026-04-01" }) },
   { name: "register record source", allowed: ["super_admin", "owner", "accountant"], call: () => biz.registerSourceAction({ kind: "CSV", name: "Matrix source" }) },
   { name: "switch on accounts", allowed: ["super_admin", "owner"], call: () => biz.activateAccountingAction({}) },
+  // Phase 1 accounting screens. Ids are random, so allowed roles reach the handler and get NOT_FOUND / VALIDATION.
+  { name: "save entry", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.saveEntryAction({ intent: "MONEY_IN", payload: {}, clientKey: randomUUID(), finish: false }) },
+  { name: "change draft", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.updateEntryAction({ id: randomUUID(), version: 1, payload: {}, finish: false }) },
+  { name: "send for approval", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.submitEntryAction({ id: randomUUID() }) },
+  { name: "approve entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.approveEntryAction({ id: randomUUID() }) },
+  { name: "return entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.returnEntryAction({ id: randomUUID(), reason: "Matrix check" }) },
+  { name: "cancel entry", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.cancelEntryAction({ id: randomUUID(), reason: "Matrix check" }) },
+  { name: "record entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.postEntryAction({ id: randomUUID() }) },
+  { name: "undo entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.reverseEntryAction({ id: randomUUID(), reason: "Matrix check", reversalDate: "2026-04-01" }) },
+  { name: "delete draft", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.deleteDraftAction({ id: randomUUID() }) },
+  { name: "save account", allowed: ["super_admin", "owner", "accountant"], call: () => acc.saveAccountAction({ id: randomUUID(), code: "M1", name: "Matrix account", nameGu: "", groupKey: "admin_overhead", parentId: "", description: "", isGroup: false }) },
+  { name: "account on/off", allowed: ["super_admin", "owner", "accountant"], call: () => acc.setAccountStatusAction({ id: randomUUID(), active: false }) },
+  { name: "lock month", allowed: ["super_admin", "owner", "accountant"], call: () => acc.lockPeriodAction({ periodId: randomUUID() }) },
+  { name: "reopen month", allowed: ["super_admin", "owner", "accountant"], call: () => acc.reopenPeriodAction({ periodId: randomUUID(), reason: "Matrix check" }) },
+  { name: "stage typed rows", allowed: ["super_admin", "owner", "accountant"], call: () => acc.stageManualAction({ sourceId: randomUUID(), kind: "HISTORICAL_TRANSACTIONS", extraction: "MANUAL_ENTRY", label: "Matrix rows", asOfDate: null, rows: [{ date: "2026-04-01" }] }) },
+  { name: "change columns", allowed: ["super_admin", "owner", "accountant"], call: () => acc.remapImportAction({ id: randomUUID(), mapping: {} }) },
+  { name: "mark rows checked", allowed: ["super_admin", "owner", "accountant"], call: () => acc.reviewImportAction({ id: randomUUID() }) },
+  { name: "approve batch", allowed: ["super_admin", "owner"], call: () => acc.approveImportAction({ id: randomUUID(), acknowledgePossibleDuplicates: false }) },
+  { name: "record batch", allowed: ["super_admin", "owner"], call: () => acc.commitImportAction({ id: randomUUID() }) },
+  { name: "cancel batch", allowed: ["super_admin", "owner", "accountant"], call: () => acc.cancelImportAction({ id: randomUUID() }) },
+  { name: "archive batch", allowed: ["super_admin", "owner", "accountant"], call: () => acc.archiveImportAction({ id: randomUUID(), reason: "Matrix check" }) },
 ];
 
 let orgId: string;

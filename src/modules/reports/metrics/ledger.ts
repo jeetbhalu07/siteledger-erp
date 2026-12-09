@@ -164,3 +164,45 @@ export async function openingVerification(tx: Tx, orgId: string) {
   }
   return { entryId: e.id, voucherNumber: e.voucherNumber, entryDate: e.entryDate.toISOString().slice(0, 10), lines: e.lines.length, totalDebit: moneyString(dr), totalCredit: moneyString(cr), balanced: dr.equals(cr), byClass };
 }
+
+/** General ledger: the statement of every account that has postings up to `to` (opening, lines, closing). */
+export async function generalLedger(tx: Tx, orgId: string, opts: { from: string; to: string; maxAccounts?: number }) {
+  const used = await tx.journalLine.groupBy({
+    by: ["accountId"],
+    where: { organizationId: orgId, entry: { entryDate: { lte: D(opts.to) }, book: { kind: "BUSINESS" } } },
+  });
+  const accounts = await tx.account.findMany({ where: { organizationId: orgId, id: { in: used.map((u) => u.accountId) } }, orderBy: { code: "asc" }, take: opts.maxAccounts ?? 300 });
+  const out = [];
+  for (const a of accounts) {
+    const st = await accountStatement(tx, orgId, a.id, opts);
+    out.push({ account: { id: a.id, code: a.code, name: a.name, nameGu: a.nameGu, accountClass: a.accountClass }, ...st });
+  }
+  return { accounts: out, truncated: used.length > accounts.length };
+}
+
+export type ReconciliationCheck = { key: string; ok: boolean; expected: string; actual: string };
+
+/**
+ * Reconciliation of the reports against the ledger as of a date (shown on the reports page and run by
+ * `npm run verify:ledger`): every entry balances; the trial balance balances; cash and bank totals equal the trial
+ * balance rows of those accounts. Business book only.
+ */
+export async function reconciliationChecks(tx: Tx, orgId: string, opts: { asOf: string }): Promise<ReconciliationCheck[]> {
+  const unbalanced = await tx.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*)::bigint AS n FROM (
+      SELECT je.id FROM journal_entry je JOIN journal_line jl ON jl.entry_id = je.id
+      JOIN book b ON b.id = je.book_id AND b.kind = 'BUSINESS'
+      WHERE je.organization_id = ${orgId}::uuid AND je.entry_date <= ${D(opts.asOf)}::date
+      GROUP BY je.id HAVING sum(jl.debit) <> sum(jl.credit)) x`;
+  const tb = await trialBalance(tx, orgId, opts);
+  const cashBank = await moneyAccountBalances(tx, orgId, opts);
+  const tbMoney = tb.rows.filter((r) => r.groupKey === "cash" || r.groupKey === "bank")
+    .reduce((acc, r) => acc.plus(r.side === "CR" ? money(r.balance).negated() : money(r.balance)), money("0"));
+  const totals = await tx.journalLine.aggregate({ where: { organizationId: orgId, entry: { entryDate: { lte: D(opts.asOf) }, book: { kind: "BUSINESS" } } }, _sum: { debit: true, credit: true } });
+  return [
+    { key: "entries_balanced", ok: unbalanced[0]!.n === 0n, expected: "0", actual: unbalanced[0]!.n.toString() },
+    { key: "trial_balance_balanced", ok: tb.balanced, expected: tb.totalDebit, actual: tb.totalCredit },
+    { key: "line_totals_equal", ok: s(totals._sum.debit) === s(totals._sum.credit), expected: s(totals._sum.debit), actual: s(totals._sum.credit) },
+    { key: "cash_bank_match", ok: moneyString(tbMoney) === cashBank.total, expected: moneyString(tbMoney), actual: cashBank.total },
+  ];
+}

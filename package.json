@@ -22,6 +22,7 @@
     "db:test:reset": "./scripts/db/reset-test-db.sh",
     "jobs:setup": "tsx --conditions=react-server scripts/jobs-setup.ts",
     "verify:db": "tsx --conditions=react-server scripts/verify-db.ts",
+    "verify:ledger": "tsx scripts/verify-ledger.ts",
     "backup": "./scripts/backup.sh",
     "restore": "./scripts/restore.sh",
     "backup:verify": "./scripts/verify-restore.sh",

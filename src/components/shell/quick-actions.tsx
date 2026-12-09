@@ -1,16 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { UserPlus } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, UserPlus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useRouter } from "@/i18n/navigation";
 import type { QuickAction } from "./types";
 
-const ICONS = { addUser: UserPlus } as const;
+const ICONS = { addUser: UserPlus, moneyIn: ArrowDownLeft, moneyOut: ArrowUpRight, transfer: ArrowLeftRight } as const;
 
 export function useQuickActionLabels() {
   const tu = useTranslations("users");
-  return (a: QuickAction) => ({ addUser: tu("add") })[a.key];
+  const te = useTranslations("entries");
+  return (a: QuickAction) => ({ addUser: tu("add"), moneyIn: te("intent_MONEY_IN"), moneyOut: te("intent_MONEY_OUT"), transfer: te("intent_TRANSFER") })[a.key];
 }
 
 /** Bottom sheet with the role's quick actions (mobile "Add" button). */

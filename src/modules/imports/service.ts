@@ -21,8 +21,8 @@ import { IMPORT_FIELDS, autoMapping, fingerprint, normalizeAmount, normalizeDate
  * Similar rows from different sources are flagged for review, never merged.
  */
 
-export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
-export const MAX_IMPORT_ROWS = 5000;
+import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from "./limits";
+export { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS };
 const LIVE = ["STAGED", "VALIDATED", "APPROVED"] as const;
 
 // ───────────── Sources ─────────────

@@ -78,7 +78,7 @@ describe("translations", () => {
 
   it("simple-mode text contains no accounting vocabulary (en + gu)", () => {
     // Namespaces shown only in advanced mode are exempt. The product name is a brand, not vocabulary.
-    const ADVANCED_ONLY = ["audit."];
+    const ADVANCED_ONLY = ["audit.", "acct.", "imports."];
     const EXEMPT_KEYS = new Set(["common.appName"]);
     const banned = /\b(debit|credit|journal|ledger|voucher|Dr|Cr)\b|ડેબિટ|ક્રેડિટ|જર્નલ|લેજર|વાઉચર|ખાતાવહી|ઉધાર|જમા/iu;
     for (const [k, v] of [...Object.entries(enFlat), ...Object.entries(guFlat)]) {

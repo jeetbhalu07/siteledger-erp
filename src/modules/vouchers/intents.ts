@@ -7,6 +7,9 @@ import { amountString, ymdString } from "@/modules/ledger/validation";
  * income/expense (affectsPnl) — never chosen by the user. Owner intents depend on decision gates (G1/G3) and the
  * legal structure; they stay disabled until those are recorded.
  */
+/** A required choice (account, owner): the message key is shown under the field. */
+const pick = () => z.uuid("errors.required");
+
 const base = {
   voucherDate: ymdString,
   amount: amountString.refine((v) => !/^0+(\.0+)?$/u.test(v), "ledger_amount_positive"),
@@ -17,19 +20,19 @@ const base = {
 };
 
 export const intentPayloads = {
-  MONEY_IN: z.object({ ...base, moneyAccountId: z.uuid(), otherAccountId: z.uuid() }),
-  MONEY_OUT: z.object({ ...base, moneyAccountId: z.uuid(), otherAccountId: z.uuid() }),
-  TRANSFER: z.object({ ...base, fromAccountId: z.uuid(), toAccountId: z.uuid() }),
-  OWNER_CAPITAL_IN: z.object({ ...base, ownerId: z.uuid(), moneyAccountId: z.uuid() }),
-  OWNER_DRAWINGS: z.object({ ...base, ownerId: z.uuid(), moneyAccountId: z.uuid() }),
-  OWNER_PAID_EXPENSE: z.object({ ...base, ownerId: z.uuid(), expenseAccountId: z.uuid() }),
-  OWNER_REIMBURSE: z.object({ ...base, ownerId: z.uuid(), moneyAccountId: z.uuid() }),
+  MONEY_IN: z.object({ ...base, moneyAccountId: pick(), otherAccountId: pick() }),
+  MONEY_OUT: z.object({ ...base, moneyAccountId: pick(), otherAccountId: pick() }),
+  TRANSFER: z.object({ ...base, fromAccountId: pick(), toAccountId: pick() }),
+  OWNER_CAPITAL_IN: z.object({ ...base, ownerId: pick(), moneyAccountId: pick() }),
+  OWNER_DRAWINGS: z.object({ ...base, ownerId: pick(), moneyAccountId: pick() }),
+  OWNER_PAID_EXPENSE: z.object({ ...base, ownerId: pick(), expenseAccountId: pick() }),
+  OWNER_REIMBURSE: z.object({ ...base, ownerId: pick(), moneyAccountId: pick() }),
   MANUAL_JOURNAL: z.object({
     voucherDate: ymdString,
     narration: z.string().trim().min(3, "ledger_reason_required").max(500),
     referenceNo: z.string().trim().max(60).optional().transform((v) => v || null),
     lines: z.array(z.object({
-      accountId: z.uuid(), debit: amountString.default("0"), credit: amountString.default("0"),
+      accountId: pick(), debit: amountString.default("0"), credit: amountString.default("0"),
       siteId: z.uuid().nullish(), narration: z.string().trim().max(200).nullish(),
     })).min(2, "ledger_too_few_lines").max(100),
   }),

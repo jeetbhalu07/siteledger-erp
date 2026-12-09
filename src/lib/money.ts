@@ -51,3 +51,10 @@ export function moneyString(value: string | Money | { toString(): string }): str
   const m = typeof value === "string" ? money(value) : money(value.toString());
   return roundMoney(m).toFixed(2);
 }
+
+/** Splits a signed balance (debit − credit) into its size and side, for display only. */
+export function signedParts(value: string): { amount: string; side: "DR" | "CR" | "NIL" } {
+  const m = money(value);
+  if (m.isZero()) return { amount: "0.00", side: "NIL" };
+  return { amount: roundMoney(m.abs()).toFixed(2), side: m.isNegative() ? "CR" : "DR" };
+}
