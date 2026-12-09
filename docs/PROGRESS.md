@@ -72,14 +72,14 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 ## Phase 1 — Core accounting engine & configurable business setup
 Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [x] M1 Baseline review and accounting decision gate (plan, matrix, 10 Gujarati questions)
-- [ ] M2 Configurable business setup
-- [ ] M3 Chart of accounts — mechanism (real-org provisioning 🛑 G1)
+- [ ] M2 Configurable business setup — *backend done (`src/modules/setup`: profile, owner register, policy registry, setup status, activation gate); wizard UI pending*
+- [ ] M3 Chart of accounts — mechanism (real-org provisioning 🛑 G1) — *backend done (groups, draft templates per legal form, provisioning, account management); UI pending*
 - [x] M4 Financial years and periods — engine + DB guards (lock/reopen audited); UI and permissions in M10/M11
 - [x] M5 Central journal and posting engine — `src/modules/ledger`, migrations `20261209120000_ledger_core` + `…120100_ledger_request_hash`, ADR-0028; 21 integration + 7 unit tests (scenarios A–K)
-- [ ] M6 Voucher management (owner intents 🛑 G1/G3)
-- [ ] M7 Cash and bank management
-- [ ] M8 Opening balances and migration foundation (activation 🛑 G6)
-- [ ] M9 Foundational financial reports
+- [ ] M6 Voucher management (owner intents 🛑 G1/G3) — *backend done (intents, lifecycle, approval, reverse); UI pending*
+- [ ] M7 Cash and bank management — *backend done; UI pending*
+- [ ] M8 Opening balances and migration foundation (activation 🛑 G6) — *staging backend done (CSV/XLSX, mapping, validation, duplicates, approval, G6-gated opening commit); UI pending*
+- [ ] M9 Foundational financial reports — *metric functions done (`src/modules/reports/metrics/ledger.ts`); pages and export pending*
 - [ ] M10 Permissions and security review
 - [ ] M11 UI/UX and localization review
 - [ ] M12 Automated testing and CI verification

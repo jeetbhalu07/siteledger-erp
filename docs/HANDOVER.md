@@ -16,18 +16,24 @@ Update this at the end of every session. Newest entry on top.
   - 14 new en/gu error messages.
 - Tests: unit 37 (+7), integration 129 (+21, scenarios A–K on synthetic test accounts). Lint + typecheck clean. E2E not re-run locally (no UI change); CI runs it.
 
+- Backend for M2/M3/M6/M7/M8/M9 (commit `3993e80`):
+  - migrations `20261209140000_business_setup_vouchers_imports` and `…140100_phase1_permissions` (14 new permissions; role grants);
+  - `src/modules/setup` (policy registry classifies settings; activation requires all steps plus the recorded CA approval of the chart, then locks hard settings);
+  - `src/modules/coa` (24 groups, draft templates per legal form marked DRAFT_PENDING_CA_REVIEW, provisioning creates no entries);
+  - `src/modules/cashbank`, `src/modules/vouchers` (intents, lifecycle, self-approval blocked), `src/modules/reports/metrics/ledger.ts`, `src/modules/imports` (fflate for XLSX; exceljs rejected by `audit:check`, unzipper HIGH advisory).
+  - Tests: unit 45, integration 151 (`tests/integration/phase1-setup.test.ts`, scenario L). verify:db 25 tables / 12 triggers.
+
 **Not done / gated**
-- No UI, no permissions or actions for the ledger yet (M10/M11).
+- No UI and no server actions for Phase 1 yet (M10/M11).
 - No CoA templates provisioned (G1).
 - Personal books blocked by a DB check until Phase 3.
 - Owner intents gated (G1/G3); tax accounts (G4); real opening balances (G6).
 - Phase 0 owner acceptance still pending (not recorded). PR #2 open, CI green.
 
 **Next steps**
-1. M2: business profile + policy registry + owner register + setup wizard.
-2. M3: CoA mechanism (account groups registry, draft templates per legal form, snapshot tests).
-3. M6: voucher documents (draft → posted) + permissions (M10).
-4. M7: cash/bank; M9: reports via the metric registry; M8: import staging.
+1. Server actions (`defineAction`, step-up for policy/activation/reverse/period/import approval) + authz matrix rows.
+2. Setup wizard UI (9 steps, resumable), then accounts, cash & bank, entries, reports, import and periods pages; advanced-only message namespace for accounting terms.
+3. E2E (en/gu, 360 px/desktop, light/dark) with screenshots; ADRs 0029–0032; completion report.
 
 ---
 
