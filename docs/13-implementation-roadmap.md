@@ -70,6 +70,8 @@ Starts once this roadmap is approved. It depends on **no** critical accounting d
 
 Phase 0 explicitly does **not** create: chart of accounts, posting templates, categories, wage rules, or any financial figure.
 
+> **As built (2026-12-08):** see `docs/PHASE-0-COMPLETION-REPORT.md` §1 for per-task status and deviations — native PostgreSQL instead of 0.4 (ADR-0022), encrypted proxied uploads instead of presigned MinIO (ADR-0020), `Organization`/`OpsRun` naming, and items deferred to Phase 1/2 (boundary lint, `/dev/ui`, `NumberSequence`, policy viewer, client image compression).
+
 ## 5. Phase-wise acceptance criteria
 **Phase 0 — Foundation**
 1. A fresh clone + `docker compose up` + `npm run dev` gives a working login in en and gu.

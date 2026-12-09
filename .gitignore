@@ -45,3 +45,17 @@ npm-debug.log*
 
 # Claude local settings
 .claude/settings.local.json
+
+# Generated / local runtime data
+src/generated/
+storage/
+.secrets/
+/AGENTS.md.bak
+storage-test/
+playwright-report/
+test-results/
+dist/
+
+# Throwaway smoke-test secrets
+.smoke/
+.vitest/

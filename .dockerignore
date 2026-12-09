@@ -1,0 +1,25 @@
+# Never send secrets, local data or build output into the build context.
+.env
+.env.*
+!.env.example
+.secrets
+secrets
+docker/secrets
+storage
+storage-test
+backups
+*.age
+*.pem
+*.key
+node_modules
+.next
+dist
+src/generated
+coverage
+playwright-report
+test-results
+docs/screenshots
+.git
+.claude
+*.log
+.smoke

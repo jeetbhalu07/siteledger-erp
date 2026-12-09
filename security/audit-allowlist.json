@@ -1,0 +1,4 @@
+{
+  "_comment": "Advisories accepted after review. Each entry expires; CI fails again after the date. Never add an advisory without a reason.",
+  "advisories": []
+}

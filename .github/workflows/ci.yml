@@ -1,0 +1,118 @@
+name: CI
+on:
+  push: { branches: [main, "phase-*/**"] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # Full history on every run (gitleaks-action only scans the newly pushed commits on push events).
+      # Pinned release, verified against the SHA-256 published in gitleaks_8.30.1_checksums.txt; same version as the
+      # local pre-commit hook.
+      - name: Secret scan of the full git history (gitleaks 8.30.1)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$f" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" gitleaks
+          echo "commits in history: $(git rev-list --all --count)"
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --exit-code 1 --log-opts="--all" .
+
+  verify:
+    runs-on: ubuntu-latest
+    # Test-database settings belong to this job only: a workflow-level APP_URL leaked into the smoke stack (compose
+    # gives the shell environment precedence over --env-file) and broke its CSRF origin check (run 48242988072).
+    env:
+      NODE_ENV: test
+      # Throwaway credentials for the CI-only database service. Not used anywhere else.
+      OWNER_PW: ci_owner_only
+      APP_PW: ci_app_only
+      TEST_MIGRATION_DATABASE_URL: postgresql://siteledger_owner:ci_owner_only@localhost:5432/siteledger_test
+      TEST_DATABASE_URL: postgresql://siteledger_app:ci_app_only@localhost:5432/siteledger_test
+      MIGRATION_DATABASE_URL: postgresql://siteledger_owner:ci_owner_only@localhost:5432/siteledger_test
+      DATABASE_URL: postgresql://siteledger_app:ci_app_only@localhost:5432/siteledger_test
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: ./storage-test
+      APP_URL: http://localhost:3100
+      AUTH_TRUST_HOST: "true"
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Per-run secrets
+        run: |
+          echo "AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Database roles
+        env: { PGPASSWORD: postgres }
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -v owner_pw="$OWNER_PW" -v app_pw="$APP_PW" -f scripts/db/bootstrap-roles.sql
+          psql -h localhost -U postgres -d postgres -c "CREATE DATABASE siteledger_test OWNER siteledger_owner TEMPLATE template0"
+      - run: npm run lint
+      - name: Shell scripts
+        run: shellcheck -S warning scripts/*.sh scripts/db/*.sh .githooks/pre-commit docker/postgres/init-roles.sh
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:integration
+      - name: Migrations applied and database structure verified (RLS, grants, UTC, audit chains)
+        run: npx tsx --conditions=react-server scripts/verify-db.ts "$TEST_MIGRATION_DATABASE_URL"
+      - run: npm run build
+      - run: npm run test:e2e
+      - run: npm run audit:check
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-report, path: playwright-report, retention-days: 7 }
+
+  images:
+    runs-on: ubuntu-latest
+    needs: verify
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # The "docker" driver builds with BuildKit straight into the daemon's image store: no second copy via --load
+      # (the runner's ~14 GB disk ran out in run 48241139374 with the docker-container driver + a rebuild in the smoke test).
+      - uses: docker/setup-buildx-action@v3
+        with: { driver: docker }
+      - name: Free runner disk (preinstalled toolchains this job does not use)
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build images (BuildKit)
+        run: |
+          for t in app worker tools; do
+            docker buildx build --target "$t" -t "siteledger-$t:ci" -t "siteledger-$t:latest" .
+          done
+      - run: docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep siteledger
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "siteledger-app:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "siteledger-worker:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "siteledger-tools:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
+      - name: Full-stack container smoke test (the images scanned above)
+        env: { SMOKE_PREBUILT: "1" }
+        run: scripts/smoke-stack.sh
+      - if: always()
+        run: df -h /

@@ -1,0 +1,142 @@
+/**
+ * Authorization matrix: every mutating server action × every built-in role.
+ * Runs the real actions (defineAction → Zod → permission → step-up → RLS transaction)
+ * with only the cookie/session lookup replaced by a test context.
+ */
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { RequestContext } from "@/server/auth/session";
+
+const current: { ctx: RequestContext | null } = { ctx: null };
+vi.mock("@/server/auth/session", () => ({ getRequestContext: async () => current.ctx, getCurrentSession: async () => current.ctx?.session ?? null }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "vitest", "x-request-id": "authz" }) }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+const { createUserAction, updateMembershipAction, setMembershipActiveAction, resetPasswordAction, setMembershipSitesAction, searchPeopleAction } =
+  await import("@/features/users/actions");
+const { updateOrganizationAction, setOrganizationLogoAction } = await import("@/features/organization/actions");
+const { verifyAuditChainAction } = await import("@/features/audit/actions");
+const { setUiModeAction, switchOrganizationAction } = await import("@/features/account/actions");
+const { addMember, contextFor, createOrg, ownerDb } = await import("../support/fixtures");
+
+const ROLES = ["super_admin", "owner", "accountant", "site_supervisor", "data_entry", "read_only"] as const;
+type Role = (typeof ROLES)[number];
+
+/** Expected access, written out explicitly (docs/09 permission matrix). */
+const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean; error?: { code: string } }> }[] = [
+  { name: "create user", allowed: ["super_admin", "owner"], call: () => createUserAction({ name: "Matrix Person", email: `m-${randomUUID()}@example.test`, roleKeys: ["no_such_role"], allSites: false }) },
+  { name: "change roles", allowed: ["super_admin", "owner"], call: () => updateMembershipAction({ membershipId: randomUUID(), roleKeys: ["read_only"], allSites: false }) },
+  { name: "activate/deactivate", allowed: ["super_admin", "owner"], call: () => setMembershipActiveAction({ membershipId: randomUUID(), active: false }) },
+  { name: "reset password", allowed: ["super_admin", "owner"], call: () => resetPasswordAction({ membershipId: randomUUID() }) },
+  { name: "site access", allowed: ["super_admin", "owner"], call: () => setMembershipSitesAction({ membershipId: randomUUID(), siteIds: [] }) },
+  { name: "search people", allowed: ["super_admin", "owner", "accountant"], call: () => searchPeopleAction({ q: "zzz" }) },
+  { name: "update organization", allowed: ["super_admin", "owner"], call: () => updateOrganizationAction({ name: "Matrix Org", nameGu: "", defaultLocale: "en" }) },
+  { name: "set logo", allowed: ["super_admin", "owner"], call: () => setOrganizationLogoAction({ attachmentId: randomUUID() }) },
+  { name: "verify audit chain", allowed: ["super_admin", "owner", "accountant"], call: () => verifyAuditChainAction({}) },
+  { name: "advanced mode", allowed: ["super_admin", "owner", "accountant"], call: () => setUiModeAction({ mode: "advanced" }) },
+];
+
+let orgId: string;
+const contexts = new Map<Role, RequestContext>();
+
+beforeAll(async () => {
+  const { org } = await createOrg("Matrix");
+  orgId = org.id;
+  for (const role of ROLES) {
+    const m = await addMember(orgId, [role], { totp: true });
+    contexts.set(role, await contextFor(orgId, m.user.id, { stepUp: true }));
+  }
+});
+afterAll(async () => {
+  current.ctx = null;
+  await ownerDb.$disconnect();
+});
+
+describe("authorization matrix", () => {
+  for (const row of MATRIX) {
+    for (const role of ROLES) {
+      const allowed = row.allowed.includes(role);
+      it(`${row.name} — ${role} → ${allowed ? "allowed" : "forbidden"}`, async () => {
+        current.ctx = contexts.get(role)!;
+        const r = await row.call();
+        if (allowed) expect(r.error?.code).not.toBe("FORBIDDEN");
+        else expect(r).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
+      });
+    }
+  }
+
+  it("rejects unauthenticated calls", async () => {
+    current.ctx = null;
+    expect(await verifyAuditChainAction({})).toMatchObject({ ok: false, error: { code: "UNAUTHENTICATED" } });
+  });
+
+  it("requires a recent password confirmation for sensitive actions", async () => {
+    const admin = contexts.get("super_admin")!;
+    current.ctx = { ...admin, auth: { ...admin.auth, stepUpAt: null } };
+    const r = await createUserAction({ name: "Step Up", email: `s-${randomUUID()}@example.test`, roleKeys: ["read_only"], allSites: false });
+    expect(r).toMatchObject({ ok: false, error: { code: "STEP_UP_REQUIRED" } });
+    current.ctx = { ...admin, auth: { ...admin.auth, stepUpAt: new Date(Date.now() - 11 * 60_000) } };
+    expect(await resetPasswordAction({ membershipId: randomUUID() })).toMatchObject({ ok: false, error: { code: "STEP_UP_REQUIRED" } });
+  });
+
+  it("blocks everything except account setup until the password is changed and 2FA is enrolled", async () => {
+    const admin = contexts.get("super_admin")!;
+    current.ctx = { ...admin, session: { ...admin.session, user: { ...admin.session.user, mustChangePassword: true } } };
+    expect(await verifyAuditChainAction({})).toMatchObject({ ok: false, error: { code: "PASSWORD_CHANGE_REQUIRED" } });
+    current.ctx = { ...admin, mfaSetupRequired: true };
+    expect(await verifyAuditChainAction({})).toMatchObject({ ok: false, error: { code: "MFA_SETUP_REQUIRED" } });
+  });
+
+  it("validates input on the server", async () => {
+    current.ctx = contexts.get("super_admin")!;
+    const r = await createUserAction({ name: "", email: "not-an-email", roleKeys: [], allSites: "yes" });
+    expect(r).toMatchObject({ ok: false, error: { code: "VALIDATION" } });
+    if (!r.ok) expect(Object.keys(r.error.fieldErrors ?? {})).toEqual(expect.arrayContaining(["name", "email", "roleKeys", "allSites"]));
+  });
+
+  it("cannot act on another organization's records even with a valid id", async () => {
+    const other = await createOrg("Matrix Other");
+    const victim = await addMember(other.org.id, ["read_only"]);
+    current.ctx = contexts.get("super_admin")!;
+    expect(await setMembershipActiveAction({ membershipId: victim.membership.id, active: false })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await resetPasswordAction({ membershipId: victim.membership.id })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await switchOrganizationAction({ orgId: other.org.id })).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
+    const after = await ownerDb.membership.findUniqueOrThrow({ where: { id: victim.membership.id } });
+    expect(after.isActive).toBe(true);
+  });
+
+  it("creates a user with a temporary password and audits it", async () => {
+    current.ctx = contexts.get("owner")!;
+    const email = `new-${randomUUID()}@example.test`;
+    const r = await createUserAction({ name: "New Person", email, roleKeys: ["data_entry"], allSites: false });
+    expect(r).toMatchObject({ ok: true, data: { existingAccount: false } });
+    if (!r.ok) return;
+    expect(r.data.tempPassword).toMatch(/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/u);
+    const u = await ownerDb.user.findUniqueOrThrow({ where: { email } });
+    expect(u.mustChangePassword).toBe(true);
+    expect(u.passwordHash).not.toContain(r.data.tempPassword!);
+    const audit = await ownerDb.auditLog.findFirst({ where: { chainKey: orgId, action: "user.create" } });
+    expect(audit).not.toBeNull();
+    expect(JSON.stringify(audit!.after)).not.toContain(r.data.tempPassword!);
+  });
+
+  it("reports a duplicate mobile number as a field error", async () => {
+    current.ctx = contexts.get("owner")!;
+    const phone = `98${String(Date.now()).slice(-8)}`;
+    const first = await createUserAction({ name: "Phone One", email: `p1-${randomUUID()}@example.test`, phone, roleKeys: ["read_only"], allSites: false });
+    expect(first.ok).toBe(true);
+    const second = await createUserAction({ name: "Phone Two", email: `p2-${randomUUID()}@example.test`, phone: `+91${phone}`, roleKeys: ["read_only"], allSites: false });
+    expect(second).toMatchObject({ ok: false, error: { code: "CONFLICT", fieldErrors: { phone: ["users.phoneTaken"] } } });
+  });
+
+  it("keeps at least one active Super Admin", async () => {
+    const owner = contexts.get("owner")!;
+    current.ctx = owner;
+    const admins = await ownerDb.membershipRole.findMany({ where: { organizationId: orgId, role: { key: "super_admin" } }, include: { membership: true } });
+    const others = admins.filter((a) => a.membership.userId !== owner.auth.userId);
+    // Deactivate all but one, then the last one must be refused.
+    const results = [];
+    for (const a of others) results.push(await setMembershipActiveAction({ membershipId: a.membershipId, active: false }));
+    expect(results.at(-1)).toMatchObject({ ok: false, error: { messageKey: "users.lastAdmin" } });
+  });
+});

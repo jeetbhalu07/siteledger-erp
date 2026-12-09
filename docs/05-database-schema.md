@@ -1,5 +1,7 @@
 # 05 — Database Schema (Prisma draft)
 
+> **Phase 0 as built (2026-12-08):** `prisma/schema.prisma` + `prisma/migrations/` are authoritative for the foundation tables. Naming differences from this document: Company → `Organization` (multi-tenant, RLS on `organization_id`), UserRole → `MembershipRole` via `Membership`, UserSiteAccess → `MembershipSite`, BackupRun → `OpsRun` (backups, restore tests, jobs). Added: `LoginChallenge`, `RateLimitBucket`. `NumberSequence` deferred to Phase 1. Database sessions run in UTC (ADR-0021).
+
 Conventions
 - IDs: `cuid2` strings (`@default(cuid())`); human codes (`ST-2026-001`, `PAY/2026-27/000123`) in separate unique columns.
 - Money: `Decimal @db.Decimal(18,2)`. Quantities: `Decimal(18,3)`. Rates: `Decimal(18,4)`.
