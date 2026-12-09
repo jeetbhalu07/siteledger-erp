@@ -4,6 +4,35 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-09 — Session 5: Phase 0 merged; sign-off documentation; Phase 1 questionnaire
+
+**Done**
+- Owner approved the merge: PR [#1](https://github.com/jeetbhalu07/siteledger-erp/pull/1) was merged into `main` as merge commit `89e6dc87c05e1b7028ad7ab9376fef56749c6367`.
+  - CI on `main` passed: [run 48250298924](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48250298924) (secrets-scan, verify, images).
+  - `phase-0/foundation` is kept.
+- Docs-only branch `phase-0/signoff-docs` → PR: records the technical completion in the completion report (§26), PROGRESS and this file.
+- Phase 1 business questionnaire in simple Gujarati: `docs/phase-1-questionnaire-gu.md` (C-1…C-7 plus setup-wizard settings, with examples and suggested defaults).
+
+**Current state**
+- **Technical completion:** done. **Owner acceptance:** pending; record it only after the owner explicitly confirms the manual review.
+- Local app: production build on http://localhost:3000 + worker, DB `siteledger`.
+- No production deployment. Phase 1 not started. Furniture ERP untouched.
+
+**Waiting on the owner**
+1. Explicit confirmation of the manual review, which becomes Phase 0 acceptance (then tick the sign-off in PROGRESS).
+2. Review and merge of the sign-off docs PR.
+3. Answers to the questionnaire (C-1…C-7). **No financial or accounting functionality is built before them.**
+4. Approval to start Phase 1.
+5. Furniture ERP: decision on the read-only diagnostic plan (separate project).
+
+**Next steps (only after approval)**
+1. Enter the questionnaire answers into doc 15 and PROGRESS (decision register); turn accounting answers into ADR updates.
+2. Phase 1 per doc 13 on a `phase-1/<topic>` branch from `main`. The ledger mechanism may be built before C-1/C-4, but no chart of accounts or tax seed before those answers and the CA review.
+
+**Carried forward:** see completion report §14 (security limitations), §18 (deferred tasks) and §25 (C-1…C-7).
+
+---
+
 ## 2026-12-09 — Session 4: Private GitHub repository and CI verification (complete, awaiting PR approval)
 
 **Done**
@@ -24,7 +53,7 @@ Update this at the end of every session. Newest entry on top.
   - Seven root-caused fixes on the way; see completion report §16.
   - Runtime images no longer contain npm/npx/corepack/yarn.
 - Docs: completion report, test report, security audit, deployment runbook, ADR-0027, CLAUDE.md, PROGRESS.
-- Pull request `phase-0/foundation` → `main` opened, **not merged**.
+- Pull request `phase-0/foundation` → `main` opened (merged in Session 5 after owner approval).
 
 **Current state**
 - The local app runs natively (production build on http://localhost:3000 + worker) against DB `siteledger`, now with migration 5/5.

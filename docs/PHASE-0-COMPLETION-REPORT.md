@@ -1,10 +1,16 @@
 # Phase 0 — Foundation: completion report
 
-Date: 2026-12-08 · **Updated 2026-12-09** (GitHub + CI verification) · Branch: `phase-0/foundation` (pushed, **not merged**) ·
-Status: **complete, CI green, awaiting owner review and approval of the pull request**.
+Date: 2026-12-08 · Updated 2026-12-09 (GitHub + CI verification, merge into `main`).
 
-**Repository:** https://github.com/jeetbhalu07/siteledger-erp — **private** (verified: `visibility: PRIVATE`).
-**Verified commit:** `474666473346dfa21ec20b707da44ba9ef412d41` · **CI run:** https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48246217073 — all three jobs green (§16).
+| | Status |
+|---|---|
+| **Technical completion** | ✅ **Complete.** Merged into `main` by pull request [#1](https://github.com/jeetbhalu07/siteledger-erp/pull/1) at merge commit `89e6dc87c05e1b7028ad7ab9376fef56749c6367` (2026-12-09 07:14 UTC), with the owner's written approval to merge. CI on `main` after the merge: [run 48250298924](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48250298924), all three jobs green (secrets-scan, verify, images). |
+| **Owner acceptance** | ⏳ **Pending.** The owner's manual review of the running application is not yet confirmed. This report does not record acceptance until the owner explicitly confirms it. |
+
+**Repository:** https://github.com/jeetbhalu07/siteledger-erp, **private** (verified: `visibility: PRIVATE`).
+**Last code commit verified before the merge:** `474666473346dfa21ec20b707da44ba9ef412d41`, [run 48246217073](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48246217073).
+**Branch `phase-0/foundation`** is kept, not deleted.
+
 Phase 1 has **not** been started. No accounting, GST, labour or other business logic exists.
 
 **Status labels.**
@@ -318,9 +324,10 @@ Not yet done, all waiting on hosting (C-7): a real server, domain, certificates,
 | Item | Status |
 |---|---|
 | Phase 0 acceptance criteria met, CI green on GitHub Actions | ✅ |
-| Owner reviewed the running app and screenshots | ⏳ **your review** |
 | Owner approval to start Phase 1 | ⏳ |
-| Private GitHub repository, CI green, pull request open | ✅ — PR awaiting your approval (not merged) |
+| Answers to the Phase 1 questionnaire (`docs/phase-1-questionnaire-gu.md`, C-1…C-7) | ⏳ **no financial or accounting functionality is built before these answers** |
+| Private GitHub repository, CI green, Phase 0 merged into `main` (PR #1, `89e6dc8`), CI green on `main` | ✅ |
+| Owner's manual review of the running app → **final owner acceptance** | ⏳ **pending your explicit confirmation** |
 | C-1 legal structure and owners (blocks CoA seeding) | 🛑 open |
 | C-4 GST status (blocks tax accounts) | 🛑 open |
 | CA review of the chart-of-accounts template (C-1e) | 🛑 open |
@@ -342,3 +349,16 @@ Phase 1 can build the ledger **mechanism** without C-1/C-4, but must not seed ac
 | **C-7** | Hosting, key custody (server and backup keys), domain | Staging (Phase 2) |
 
 None of these has been assumed anywhere in the code.
+
+## 26. Technical completion vs owner acceptance
+
+- **Technically complete (2026-12-09):**
+  - all Phase 0 tasks are done or formally deferred (§1);
+  - CI is green on `main` at merge commit `89e6dc8` ([run 48250298924](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48250298924));
+  - the documentation is current.
+- **Owner acceptance:** **not yet given.** It is recorded only after the owner confirms the manual review of the running application, at http://localhost:3000 or from the screenshots in `docs/screenshots/phase-0/`. Until then the sign-off column in `docs/PROGRESS.md` stays ⏳.
+- **Carried forward:**
+  - remaining security limitations: §14 (F-02 narrowed; F-04, F-06 deferred; no branch protection; no external pen test);
+  - deferred tasks: §18 item 7;
+  - the seven unresolved business decisions: §25 (C-1…C-7), unchanged and not assumed anywhere.
+- **Phase 1** has not started. Its business inputs are collected through `docs/phase-1-questionnaire-gu.md` (Gujarati).

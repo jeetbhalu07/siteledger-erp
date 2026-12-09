@@ -36,6 +36,8 @@ Version 2 (2026-12-08). Each of the original 23 questions is classified:
 
 ## 🛑 Remaining critical decisions (owner + CA)
 
+Owner questionnaire (simple Gujarati, with examples and suggested defaults): `docs/phase-1-questionnaire-gu.md` (2026-12-09). Answers are recorded here.
+
 ### C-1. Legal structure and owners — needed before Phase 1 seeds the chart of accounts
 a. What is the legal form today: proprietorship, partnership, LLP or Pvt Ltd?
 b. Names of the owners/partners/directors, and the profit-sharing ratio (partnership/LLP).

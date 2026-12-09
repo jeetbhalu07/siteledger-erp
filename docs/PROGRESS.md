@@ -6,8 +6,8 @@ Last updated: 2026-12-09
 | Phase | Name | Status | Blocked by | Branch | Sign-off |
 |------|------|--------|-----------|--------|---------|
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
-| 0 | Foundation | ✅ Complete — CI green on GitHub Actions; PR into `main` awaiting owner approval | — | phase-0/foundation | ⏳ |
-| 1 | Configuration & ledger core | ⏸ Not started | C-1, C-4 (seed only) | — | — |
+| 0 | Foundation | ✅ Technically complete — merged into `main` (PR #1, `89e6dc8`), CI green on `main` | — | phase-0/foundation (merged) | ⏳ Owner acceptance pending manual review |
+| 1 | Configuration & ledger core | ⏸ Not started — waiting for owner approval and questionnaire answers (`docs/phase-1-questionnaire-gu.md`) | C-1, C-4 (seed only) | — | — |
 | 2 | Sites, quick entry & Rojmel | ⏸ | C-7 (staging) | — | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
 | 4 | Labour | ⏸ | C-5 | — | — |
@@ -61,4 +61,10 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 - [x] Infrastructure isolation guards + runbook; incident record for the Furniture ERP VM
 - [x] ADRs 0016–0027; deployment, backup and isolation runbooks; test report
 - [x] Pre-push history/screenshot review (no reusable credentials); XSS + cross-site-action E2E tests; CSP narrowed; F-05, F-07 fixed; npm audit 0
-- [x] GitHub private repository, CI green, PR into `main` opened (not merged)
+- [x] GitHub private repository, CI green, PR #1 merged into `main` 2026-12-09 at `89e6dc8` with owner approval; CI on `main`: run 48250298924 green
+- [ ] **Owner acceptance** of Phase 0 after manual review — pending explicit confirmation (technical completion ≠ acceptance)
+
+## Phase 0 carried forward
+- Security limitations: F-02 (inline `<script>` allowed by CSP, narrowed), F-04 + F-06 deferred to Phase 8, no branch protection (PR-only process, ADR-0027), no external pen test.
+- Deferred tasks: boundary lint plugin, `/dev/ui` gallery, `NumberSequence`, policy registry viewer, client-side image compression.
+- Business decisions C-1…C-7: all open (table above); collected via `docs/phase-1-questionnaire-gu.md`.
