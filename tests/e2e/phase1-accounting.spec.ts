@@ -144,11 +144,12 @@ test("accountant locks and reopens a month; reopening needs a reason", async ({ 
   const ctx = await browser.newContext({ storageState: accountantState, viewport: { width: 1280, height: 860 } });
   const page = await ctx.newPage();
   await page.goto("/en/periods");
-  const april = page.getByRole("listitem").filter({ hasText: "April 2026" });
+  // The month row itself: toasts and history entries are list items that also mention "April 2026".
+  const april = page.getByRole("listitem").filter({ hasText: "April 2026" }).filter({ has: page.getByRole("button", { name: /^(Lock|Reopen)$/u }) });
   await april.getByRole("button", { name: "Lock" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Lock" }).click();
   await expect(page.getByText("April 2026 locked.")).toBeVisible();
-  await expect(april.getByText("Locked")).toBeVisible();
+  await expect(april.getByText("Locked", { exact: true })).toBeVisible();
   await april.getByRole("button", { name: "Reopen" }).click();
   const dialog = page.getByRole("dialog", { name: /Reopen April 2026/u });
   await dialog.getByLabel("Reason").fill("Missing site bill");
@@ -190,6 +191,43 @@ test("mobile and Gujarati: quick entry fits a 360 px phone in light and dark", a
     await shot(page, `31-cash-book-${v.locale}-${v.theme}-360`);
     await ctx.close();
   }
+});
+
+test("tablet: accounting screens fit 768 px in Gujarati dark and English light", async ({ browser }) => {
+  for (const v of [{ locale: "gu", theme: "dark" }, { locale: "en", theme: "light" }] as const) {
+    const ctx = await browser.newContext({ storageState: accountantState, colorScheme: v.theme, viewport: { width: 768, height: 1024 } });
+    const page = await ctx.newPage();
+    for (const [path, name] of [["entries", "entries"], ["money", "cash-bank"], ["reports", "reports"], ["reports/trial-balance", "trial-balance"], ["accounts", "accounts"], ["periods", "months"]] as const) {
+      await page.goto(`/${v.locale}/${path}`);
+      await shot(page, `33-${name}-${v.locale}-${v.theme}-768`);
+    }
+    await ctx.close();
+  }
+});
+
+/**
+ * Times the common quick entry (money out: amount, what for, record) on a 360 px phone. Playwright adds no human
+ * thinking or typing time, so this is the system's share only (page load + save round trip). It is NOT a usability
+ * measurement of the 10–15 s target; that needs real users (docs/PHASE-1-COMPLETION-REPORT.md §7).
+ */
+test("quick entry: system time for a money-out entry on a phone", async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: accountantState, viewport: { width: 360, height: 780 } });
+  const page = await ctx.newPage();
+  const runs: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const t0 = Date.now();
+    await page.goto("/en/entries/new?intent=MONEY_OUT");
+    await expect(page.getByLabel("Amount")).toBeFocused();
+    await page.keyboard.type(`${10 + i}.25`);
+    if (!(await page.getByRole("combobox", { name: "Paid from" }).textContent())?.includes("Cash – office")) await pick(page, "Paid from", "Cash – office");
+    await pick(page, "Paid for", "Site miscellaneous");
+    await page.getByRole("button", { name: "Record" }).click();
+    await expect(page.getByText("Entry recorded.")).toBeVisible();
+    runs.push(Date.now() - t0);
+  }
+  console.log(`[quick-entry] system time per entry (ms): ${runs.join(", ")}`);
+  for (const r of runs) expect(r).toBeLessThan(10_000);
+  await ctx.close();
 });
 
 test("data-entry user: simple view, drafts only, no reports, no accounting words", async ({ browser }) => {

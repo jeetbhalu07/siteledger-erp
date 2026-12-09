@@ -48,7 +48,7 @@ async function Content({ locale, searchParams }: { locale: Locale; searchParams:
   const filtered = !!(f.status || f.intent || f.q || f.from || f.to);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PageHeader
         title={t("title")}
         description={t("intro")}

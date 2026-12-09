@@ -84,3 +84,7 @@ Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [x] M11 UI/UX and localization review — en/gu parity, simple-mode vocabulary scan (`acct.*`/`imports.*` advanced-only), 360/1280 × light/dark screenshots, no horizontal overflow
 - [x] M12 Automated testing and CI verification — see `docs/testing/phase-1-test-report.md`
 - [x] M13 Documentation and Phase 1 completion report — `docs/PHASE-1-COMPLETION-REPORT.md`, ADR-0032
+- [x] Final verification — CI green (run 48343274483 on `17a17b5`), integrity review, tablet + quick-entry timing E2E, two UI bugs fixed (768 px overflow, breadcrumb label), synthetic demo org for manual review (`npm run demo:seed`)
+- [ ] **Owner acceptance** of Phase 1 after manual review — pending (nothing recorded)
+- [ ] CA review of chart templates — pending
+- [ ] Quick-entry 10–15 s target measured with a real user — pending (system time 0.66–0.84 s measured)

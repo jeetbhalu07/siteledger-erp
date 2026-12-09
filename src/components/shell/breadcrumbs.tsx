@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Link, usePathname } from "@/i18n/navigation";
-import { SEGMENT_LABELS } from "@/config/navigation";
+import { segmentLabel } from "@/config/breadcrumbs";
 
 export function Breadcrumbs() {
   const t = useTranslations();
@@ -12,10 +12,7 @@ export function Breadcrumbs() {
   const segments = pathname.split("/").filter(Boolean);
   const crumbs = [
     { href: "/", label: t("nav.home") },
-    ...segments.map((seg, i) => {
-      const key = SEGMENT_LABELS[seg];
-      return { href: `/${segments.slice(0, i + 1).join("/")}`, label: key ? t(`nav.${key}`) : t("users.details") };
-    }),
+    ...segments.map((seg, i) => ({ href: `/${segments.slice(0, i + 1).join("/")}`, label: segmentLabel(t as never, seg, segments[i - 1], segments[i - 2]) })),
   ];
   return (
     <Breadcrumb aria-label={t("nav.breadcrumb")} className="min-w-0 flex-1 overflow-hidden">

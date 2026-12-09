@@ -53,7 +53,7 @@ async function Content({ locale, id }: { locale: Locale; id: string }) {
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-5">
+    <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-5">
       <PageHeader title={`${t(`intent_${v.intent}` as never)}${v.number ? ` · ${v.number}` : ""}`} />
       <Card>
         <CardContent className="grid gap-4">

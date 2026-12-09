@@ -180,7 +180,7 @@ async function Content({ locale, report, searchParams }: { locale: Locale; repor
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PageHeader
         title={title}
         description={def.advanced ? ta(`reportDesc_${def.msg}` as never) : t(`reportDesc_${def.msg}` as never)}

@@ -30,7 +30,7 @@ async function Content({ locale }: { locale: Locale }) {
   ]);
   const list = REPORTS.filter((r) => advanced || !r.advanced);
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PageHeader title={t("title")} description={t("intro")} />
       {!status.activated ? <ActivationNotice canSetup={can(ctx.auth, "business.setup")}>{t("notActive")}</ActivationNotice> : null}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

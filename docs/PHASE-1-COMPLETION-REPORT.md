@@ -6,13 +6,15 @@ This report claims technical completion of the independent Phase 1 work only. It
 
 ## 1. Status by module
 
-Status categories:
-- **Technically complete**: built and tested.
-- **Verified**: automated tests and E2E pass.
-- **Awaiting owner**: needs a business answer (decision gate).
-- **Awaiting CA**: needs the chartered accountant.
-- **Blocked from activation**: the mechanism exists but is switched off until a gate opens.
-- **Deferred**: a later phase.
+Status categories, as requested for the final verification:
+- **A. Technical implementation complete**: built, with tests.
+- **B. Automated verification passed**: unit, integration, E2E, `verify:db`, `verify:ledger` and CI.
+- **C. Manual owner acceptance pending**: the owner has not reviewed or accepted it. No acceptance is recorded anywhere.
+- **D. CA approval pending**: needs the chartered accountant. Every "approval" in tests and in the demo is simulated.
+- **E. Actual financial activation blocked**: the mechanism exists, but the contractor's organization stays switched off until the gates open.
+- **F. Future-phase functionality deferred**.
+
+The table below uses the shorter labels: Technically complete = A, Verified = B, Awaiting owner = C, Awaiting CA = D, Blocked from activation = E, Deferred = F. **Every module is also C (owner acceptance pending).**
 
 | # | Module | Status | Notes |
 |---|---|---|---|
@@ -27,7 +29,7 @@ Status categories:
 | M9 | Reports (`/reports`) | Technically complete · Verified | Posted ledger only; reconciliation checks; CSV export |
 | M10 | Permissions and security | Technically complete · Verified | §5 |
 | M11 | UI/UX and localization | Technically complete · Verified (automated) · **Awaiting owner** (manual review) | §7 |
-| M12 | Tests and CI | Technically complete · CI result in §11 | §4 |
+| M12 | Tests and CI | Technically complete · Verified (CI green, §11) | §4 |
 | M13 | Documentation | Technically complete | §10 |
 | — | GST postings and statutory reports, site P&L, personal books, legal-form-specific posting, owner funding/reimbursement policies, real opening balances, historical migration | **Deferred / blocked** | Gates G1–G4 and G6; Phases 3, 6 and 7 |
 
@@ -99,6 +101,7 @@ Status categories:
   - `30-cash-bank-{gu-light,en-dark}-360`
   - `31-cash-book-{gu-light,en-dark}-360`
   - `32-entry-draft-only-en-360`
+  - tablet: `33-{entries,cash-bank,reports,trial-balance,accounts,months}-{gu-dark,en-light}-768`
 - Phase 0 sign-off screenshots were **not** changed. They are restored after every full E2E run.
 
 ## 4. Tests
@@ -106,16 +109,17 @@ Status categories:
 | Suite | Result |
 |---|---|
 | ESLint (0 warnings) · TypeScript strict | pass |
-| Unit (`npm test`) | **49 / 49** (7 files) |
+| Unit (`npm test`) | **51 / 51** (8 files) |
 | Integration, real PostgreSQL (`npm run test:integration`) | **380 / 380** (11 files) |
-| E2E, production build, Chrome (`npm run test:e2e`) | **18 / 18** |
+| E2E, production build, Chrome (`npm run test:e2e`) | **20 / 20** (incl. 7 Phase 1 accounting tests) |
 | `verify:ledger` on the test DB after the suites | 8 / 8 invariants pass (11 organizations, 53 entries) |
 
 Added in this milestone:
 - `tests/integration/phase1-accounting.test.ts` (16 tests): duplicate-submit key (same draft, one posting, DB unique), key reuse with another intent → conflict, incomplete entry → field errors; finish without `voucher.post` → refused, nothing left behind; approval policy → pending, then approved by another user; site scope; reconciliation checks, general ledger = trial balance = statements, drafts excluded; export permissions, audit, BOM, Gujarati headers; bank detail masking; upload CSRF, permission and content sniffing; formulas kept as text; month reopen needs step-up and a reason.
 - Authz matrix: +120 rows (20 accounting actions × 6 roles).
 - `tests/unit/csv.test.ts`: formula guard, number passthrough, quoting, BOM.
-- `tests/e2e/phase1-accounting.spec.ts` (5 journeys): money in / out / transfer → balances, reports, checks and trial balance agree; undo with step-up; accounts; months lock/reopen; CSV staging with a formula cell and a bad code, and no record button; 360 px gu/en light/dark; a data-entry user sees only drafts, no reports or old records, and no accounting words.
+- `tests/unit/breadcrumbs.test.ts`: Phase 1 pages get their own names in the breadcrumb (regression for the "User details" label found in the final review).
+- `tests/e2e/phase1-accounting.spec.ts` (7 tests). Final review added two: a 768 px tablet check in gu-dark and en-light across 6 screens, and the timed quick entry. The 5 journeys: money in / out / transfer → balances, reports, checks and trial balance agree; undo with step-up; accounts; months lock/reopen; CSV staging with a formula cell and a bad code, and no record button; 360 px gu/en light/dark; a data-entry user sees only drafts, no reports or old records, and no accounting words.
 
 ## 5. Security review (Phase 1 scope)
 
@@ -152,6 +156,37 @@ Known limitations (carried forward from Phase 0):
   - the cash book agrees; the trial balance shows "Debits equal credits"; all four checks pass;
   - after undoing the transfer, the total stays ₹23,799.50 and the bank returns to ₹0.00.
 - `verify:ledger` passes on everything the test suites posted.
+- Manual-review demo (`npm run demo:seed`, development DB, synthetic). The balances computed through the metric registry match a hand calculation:
+  - bank: 12,00,000.00 capital + 2,50,000.00 − 50,000.00 − 45,250.75 = **₹13,54,749.25**;
+  - cash: 50,000.00 − 32,000.00 − 1,850.50, with 700.00 paid and undone = **₹16,149.50**;
+  - the ₹9,999.00 draft is excluded;
+  - all four checks pass; `verify:ledger` on the development DB: 8/8 (1 organization with entries, 11 entries).
+- Database structure (`verify:db`, development DB):
+  - 11/11 migrations; 32 tables; 26 with row-level security;
+  - 19 triggers, of which 13 are ledger guards; 28 CHECK constraints;
+  - the app role cannot alter the audit log or bypass RLS; sessions run in UTC; audit hash chains intact.
+
+### Integrity review (final verification)
+
+| Property | How it is guaranteed | Evidence |
+|---|---|---|
+| Balanced entries | Engine refuses unbalanced lines; DB trigger checks totals on post | ledger tests A–K; `verify:ledger` #1–3 |
+| Exact arithmetic | `Prisma.Decimal` / `NUMERIC(18,2)`; lint bans `toFixed`/float on money; amounts are strings over the wire | unit + lint; SQL sums in `verify:ledger` |
+| Concurrent posting and locking | Period row locked `FOR UPDATE` while posting; advisory lock per numbering series; DB guard rejects posting into a locked month | race tests in `ledger.test.ts` |
+| Duplicate submission | Ledger idempotency key with request hash, plus form `clientKey` with a unique index | `phase1-accounting.test.ts` |
+| Voucher numbering | Gap-free per type and FY under concurrency | ledger tests; `verify:ledger` #8 |
+| Posted-entry immutability | DB triggers block update/delete of posted entries and lines, including from the owner role | ledger tests; `verify:db` |
+| Reversal integrity | Reversal mirrors the original; only once | ledger tests I/J; `verify:ledger` #5–6 |
+| Tenant isolation | RLS on 26 tables; org from session only | isolation tests; `verify:db` |
+| Owner privacy | Owner-wise figures only from the business ledger; personal books do not exist yet; no role grants them | stakeholder tests |
+| Account/report reconciliation | `reconciliationChecks()`, GL = TB = statements | integration + E2E + demo |
+| Drafts excluded | Reports read journal entries only; drafts and pending vouchers have no entry (`verify:ledger` #7) | integration (99,999 draft), demo (9,999 draft) |
+| Import staging and duplicates | Staging never writes the ledger; exact duplicates block approval, cross-source matches warn | stakeholder/setup tests |
+| CSV formula injection | `src/lib/csv.ts` guard on every exported cell | unit + integration |
+| Upload validation | Same-origin, permission, limits, rate limit, content sniffing | integration |
+| Activation gates | G1–G6 checked in services and actions; the contractor's org is undecided and inactive | setup tests, `phase1.spec.ts` |
+
+`verify:ledger` runs inside `BEGIN READ ONLY` (it cannot write) and is a CI step, "Ledger reconciliation invariants", after the integration tests. None of this is a statutory-compliance claim; that needs professional (CA) review.
 
 ## 7. UI/UX and accessibility
 - Mobile-first layouts: sticky save bar, cards on phones, tables in scrollable regions on wider screens. There is no horizontal overflow at 360 px (checked in every screenshot).
@@ -163,8 +198,16 @@ Known limitations (carried forward from Phase 0):
   - live-region summary;
   - region labels on scrolling tables;
   - visible focus rings.
-- Light and dark themes are captured.
-- **Not done**: a manual screen-reader pass and an owner usability check of the 10–15 s quick-entry target. That target is a design goal, not a measured result.
+- Light and dark themes are captured, at mobile 360, tablet 768 and desktop 1280 widths.
+- **Found and fixed in the final review:**
+  1. Tables on Phase 1 pages widened the whole page at 768 px with the sidebar open, instead of scrolling inside their region. Cause: page grids used an implicit `auto` column. Fixed with `grid-cols-1`, and the new tablet E2E guards against it.
+  2. The breadcrumb called every Phase 1 detail and report page "User details" (a Phase 0 fallback). Fixed with proper names, and covered by a unit test.
+- Gujarati: an automated scan of all 1,085 keys finds no untranslated text, apart from product names (Tally, Google Sheets, SiteLedger) and ICU plural syntax. A native-speaker proofread is still **pending (owner)**.
+- **Quick-entry measurement.** Common workflow: money out with amount, "paid for", Record; the cash account is pre-filled.
+  - Measured system time on a 360 px phone viewport: page load + save + confirmation = **0.66–0.84 s** per entry (3 runs; E2E "quick entry: system time").
+  - It takes 3 inputs: type the amount, pick "paid for" (2 taps), tap Record.
+  - Human typing and decision time has **not been measured**, so **the 10–15 s target is not claimed as achieved**. It needs a timed session with the owner or a supervisor (pending).
+- **Not done**: a manual screen-reader pass.
 
 ## 8. Decision gates (unchanged in this milestone)
 
@@ -186,7 +229,7 @@ These business facts are kept open, with no assumption made:
 The contractor's organization must not be activated until Q1–Q3 and the CA approval exist.
 
 ## 9. Storage audit (read-only, 2026-12-09; nothing deleted)
-Free space on `/`: 26 GiB of 460 GiB. Possible clean-up candidates (the owner decides; none were touched):
+Free space on `/`: 25 GiB of 460 GiB at the final check (26 GiB at the first). Possible clean-up candidates (the owner decides; none were touched):
 
 | Path | Size | Note |
 |---|---|---|
@@ -206,16 +249,39 @@ There were no local Docker builds, and no Docker context was used.
 - doc 11 (screen/action permission table)
 - `docs/migration-foundation.md` (screens)
 - `docs/testing/phase-1-test-report.md`
+- `docs/runbooks/demo-review.md` (demo for manual review); CLAUDE.md (`verify:ledger`, `demo:seed`)
 - PROGRESS, HANDOVER, this report
 
 The repository is the project memory; nothing depends on claude-mem.
 
 ## 11. Git, CI and PR readiness
-- Branch `phase-1/accounting-engine`, pushed. It **depends on PR #2** (`phase-0/signoff-docs`), which is still open and unmerged. Merge order: PR #2 first, then a Phase 1 PR.
-- Final commit and CI run: see `docs/HANDOVER.md` (Session 8) and the GitHub Actions run for the branch head.
-- The Phase 1 PR has **not** been opened (waiting for PR #2), and nothing has been merged or deployed. Phase 0 owner acceptance is not recorded here.
+- Branch `phase-1/accounting-engine`, pushed.
+- CI on `17a17b5`: run [48343274483](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48343274483). All three jobs green:
+  - **secrets-scan** (full-history gitleaks);
+  - **verify**: lint, shellcheck, typecheck, unit, integration, `verify:db`, `verify:ledger`, build, E2E, dependency audit;
+  - **images**: BuildKit build, Trivy HIGH/CRITICAL gate, full-stack smoke test.
+  The commit that adds this final-verification section has its own CI run; its SHA and URL are reported with the hand-over, because a commit cannot contain its own SHA.
+- **Dependency on PR #2.**
+  - PR #2 (`phase-0/signoff-docs` → `main`) is OPEN, mergeable, CI green, with no review yet. It is one docs commit, `9aa0fce`, on top of `main`.
+  - This branch contains that commit plus the Phase 1 commits. Compared with PR #2's head, it changes 150 files: `src`, `tests`, `messages`, `docs`, `prisma`, `scripts`, `ci.yml` (one `verify:ledger` step), `package.json` and `package-lock.json` (adds only `fflate` and scripts).
+- **Safe integration plan** (each step needs the owner's written approval):
+  1. The owner reviews and approves PR #2, which is merged with a **merge commit**, as PR #1 was. Do not squash: that would rewrite `9aa0fce` and make the Phase 1 diff repeat the Phase 0 docs.
+  2. CI runs green on `main`.
+  3. The Phase 1 PR is opened from `phase-1/accounting-engine` into `main`. Its diff then contains only the Phase 1 commits; check that before review.
+  4. CI must be green on the PR's last commit.
+  5. The owner approves in writing and merges.
+  - If PR #2 is squashed or changed instead, rebase this branch onto the new `main` (no force-push to shared branches without approval) and re-run CI.
+- Nothing has been merged, deployed or opened. Phase 0 owner acceptance is **not** recorded.
 
 ## 12. Limitations and Phase 2 readiness
+Known bugs: none open. The two found in the final review are fixed (§7).
+
+Remaining security findings, carried from Phase 0 and unchanged:
+- F-02: inline scripts are allowed by the CSP (narrowed);
+- F-04 and F-06: deferred to Phase 8;
+- no technical branch protection (process only);
+- no external penetration test.
+
 Limitations:
 - no real business values;
 - templates not CA-reviewed;
@@ -223,4 +289,14 @@ Limitations:
 - offline quick-entry queue, photo bills, category chips and site defaults are Phase 2;
 - XLSX reading supports plain sheets only (no formulas evaluated, by design).
 
-Phase 2 (sites, quick entry and Rojmel) can start on top of this branch once the owner approves Phase 1. Its staging dependency is C-7. Nothing from Phase 2 was started.
+**Phase 2 readiness: technically ready, not started.** Phase 2 (sites, quick entry and Rojmel) builds on the voucher engine, entry form, metric registry and site scoping delivered here. It can start once:
+1. PR #2 and the Phase 1 PR are approved and merged;
+2. the owner accepts Phase 1 after manual review.
+
+Its staging dependency is C-7. Its owner-related entries stay behind G1/G3 until Q1–Q5 are answered.
+
+## 13. Manual review environment
+- App: <http://localhost:3000> (production build, development database).
+- Demo: `DEMO – Sample Builders (synthetic)`. Runbook: `docs/runbooks/demo-review.md`.
+- Sign-in details: `.secrets/demo.json` (local, git-ignored, mode 600). They are one-time passwords: the first sign-in forces a new password, and 2FA setup for the owner and accountant. There is no test bypass.
+- All business values and the "CA approval" in the demo are **simulated and labelled**. The contractor's real organization was not touched or activated.

@@ -115,6 +115,8 @@ SiteLedger ક્યાં ચલાવવું (ભારતમાં ભા�
 **ભલામણ:** ભારતમાં ભાડાનું સર્વર. દૈનિક બેકઅપ 30 દિવસ સુધી રાખવો (આ ગોઠવણ અત્યારે ચાલુ છે), અને ઉપરાંત દર મહિનાની એક નકલ 12 મહિના સુધી બીજી જગ્યાએ રાખવી. ચાવી માલિક + એક ભરોસાપાત્ર વ્યક્તિ પાસે. કોઈ પણ ખરીદી તમારી મંજૂરી વગર નહીં થાય.
 
 ## 4. Gates
+
+> Final verification (2026-12-09): **no gate changed.** The synthetic demo (`docs/runbooks/demo-review.md`) records a partnership, GST "not registered" and a CA approval only as SIMULATED, labelled demo values in its own organization. They answer none of Q1–Q10. The contractor's organization stays undecided and inactive.
 | Gate | Opens when | Unlocks |
 |---|---|---|
 | G1 | Q1 + Q2 answered **and** CA approves the generated CoA for that legal form | Real-org CoA provisioning; owner capital/drawings intents (scenario A for the real org) |

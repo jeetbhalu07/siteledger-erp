@@ -27,7 +27,8 @@
     "restore": "./scripts/restore.sh",
     "backup:verify": "./scripts/verify-restore.sh",
     "postinstall": "prisma generate",
-    "audit:check": "node scripts/audit-check.mjs"
+    "audit:check": "node scripts/audit-check.mjs",
+    "demo:seed": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/seed-demo.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1186.0",

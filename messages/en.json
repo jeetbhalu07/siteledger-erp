@@ -63,7 +63,8 @@
     "accounts": "Accounts",
     "reports": "Reports",
     "periods": "Months",
-    "imports": "Old records"
+    "imports": "Old records",
+    "details": "Details"
   },
   "preferences": {
     "theme": "Theme",

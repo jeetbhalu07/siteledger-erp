@@ -40,7 +40,7 @@ async function Content({ locale, id, searchParams }: { locale: Locale; id: strin
   // Other accounts' history needs the advanced view (their balances read as debit/credit, not money in/out).
   if (!a.isMoney && !advanced) {
     return (
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <PageHeader title={`${a.code} · ${locale === "gu" && a.nameGu ? a.nameGu : a.name}`} />
         <EmptyState icon={FileText} title={t("advancedOnlyHistory")} />
       </div>

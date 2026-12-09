@@ -37,7 +37,7 @@ async function Content({ locale, searchParams }: { locale: Locale; searchParams:
   const canManage = can(ctx.auth, "cashbank.manage");
   const canTransfer = can(ctx.auth, "voucher.create") && data.rows.filter((r) => r.status === "ACTIVE").length > 1;
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PageHeader
         title={t("title")}
         description={t("intro")}

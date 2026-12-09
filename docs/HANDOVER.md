@@ -26,6 +26,17 @@ Update this at the end of every session. Newest entry on top.
   - E2E: new `phase1-accounting.spec.ts` (5 journeys) on a synthetic "Demo Builders (test)" org seeded in `seed-e2e.ts`, which is activated with fixture policies only.
 - Docs: ADR-0032; doc 05/10/11; migration-foundation; test report; PROGRESS; `docs/PHASE-1-COMPLETION-REPORT.md` (includes the read-only storage audit).
 
+**Final verification (same session)**
+- CI run 48343274483 on `17a17b5`: secrets-scan, verify and images all green.
+- Integrity review: the table in the completion report §6. `verify:ledger` is read-only (`BEGIN READ ONLY`) and runs in CI.
+- Fixed:
+  - 768 px overflow on Phase 1 pages (`grid-cols-1` on page grids);
+  - breadcrumb "User details" on Phase 1 pages (`src/config/breadcrumbs.ts` + unit test).
+- Added:
+  - E2E tablet check (6 screens × gu-dark/en-light);
+  - quick-entry system timing (0.66–0.84 s; human time not measured, so the target is not claimed).
+- Demo for manual review: `npm run demo:seed` → `DEMO – Sample Builders (synthetic)` in the dev DB, with simulated values clearly labelled. Credentials are in `.secrets/demo.json` (one-time passwords, forced change + 2FA). Runbook: `docs/runbooks/demo-review.md`.
+
 **Not done / gated (unchanged)**
 - Gates G1/G2/G3/G4/G6 are closed. The contractor's organization stays undecided and must not be activated.
 - Templates are not CA-reviewed.
@@ -33,8 +44,8 @@ Update this at the end of every session. Newest entry on top.
 - PR #2 is still open. The Phase 1 PR has not been opened, and Phase 0 owner acceptance is not recorded.
 
 **Next steps**
-1. Owner: review the screens (`docs/screenshots/phase-1/`, or run locally); answer Q1–Q10 (`docs/phase-1-questionnaire-gu.md`).
-2. After PR #2 is approved and merged: open the Phase 1 PR from `phase-1/accounting-engine`, CI green, owner approval.
+1. Owner: review the screens on the demo (<http://localhost:3000>, `docs/runbooks/demo-review.md`) and the screenshots; time a few quick entries; proofread Gujarati; answer Q1–Q10 (`docs/phase-1-questionnaire-gu.md`).
+2. After PR #2 is approved and merged with a merge commit (not squash), open the Phase 1 PR from `phase-1/accounting-engine` into `main`, check the diff is Phase 1 only, CI green, owner approval (integration plan: completion report §11).
 3. Phase 2 (sites, quick entry, Rojmel) only after Phase 1 approval.
 
 ---

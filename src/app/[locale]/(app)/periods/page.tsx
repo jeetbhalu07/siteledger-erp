@@ -29,7 +29,7 @@ async function Content({ locale, searchParams }: { locale: Locale; searchParams:
   const [data, sp, t] = await Promise.all([periodsData(ctx), searchParams, getTranslations("periods")]);
   if (!data.years.length) {
     return (
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <PageHeader title={t("title")} description={t("intro")} />
         <EmptyState icon={CalendarRange} title={t("noYears")}>
           {can(ctx.auth, "business.setup") ? <Button asChild variant="outline"><Link href="/settings/business?step=year">{t("openSetup")}</Link></Button> : null}

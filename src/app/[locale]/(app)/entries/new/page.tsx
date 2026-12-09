@@ -39,7 +39,7 @@ async function Content({ locale, searchParams }: { locale: Locale; searchParams:
 
   if (!data.money.length) {
     return (
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <PageHeader title={t("new")} />
         {!data.activated ? <ActivationNotice canSetup={can(ctx.auth, "business.setup")} /> : null}
         <EmptyState icon={ArrowLeftRight} title={t("needsMoneyAccount")}>

@@ -24,7 +24,7 @@ async function Content({ locale }: { locale: Locale }) {
   const [data, tb] = await Promise.all([importsData(ctx), getTranslations("business")]);
   const fields = Object.fromEntries(Object.entries(IMPORT_FIELDS).map(([k, list]) => [k, list.map((f) => ({ key: f.key, required: f.required }))])) as Record<keyof typeof IMPORT_FIELDS, { key: string; required: boolean }[]>;
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PageHeader title={t("manualTitle")} description={t("manualIntro")} />
       <ManualForm sources={data.sources.map((s) => ({ id: s.id, label: `${s.name} · ${tb(`source_${s.kind}` as never)}` }))} fields={fields} />
     </div>

@@ -56,7 +56,7 @@ async function Content({ locale, id, searchParams }: { locale: Locale; id: strin
     [t("recordedBy"), b.committedBy], [t("archiveReason"), b.archiveReason],
   ];
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PageHeader
         title={b.fileName}
         description={`${t(`kind_${b.kind}`)} · ${t(`status_${b.status}`)}`}

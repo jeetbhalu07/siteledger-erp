@@ -26,7 +26,7 @@ async function Content({ locale }: { locale: Locale }) {
   requirePagePermission(ctx, "coa.read");
   const [data, t, tb] = await Promise.all([accountsData(ctx), getTranslations("accounts"), getTranslations("business")]);
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PageHeader title={t("title")} description={t("intro")} />
       {data.template ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">

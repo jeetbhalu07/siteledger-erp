@@ -36,7 +36,7 @@ async function Content({ locale }: { locale: Locale }) {
   if (ctx.uiMode !== "advanced") return <AdvancedOnly title={t("title")} />;
   const [data, tb] = await Promise.all([importsData(ctx), getTranslations("business")]);
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <PageHeader title={t("title")} description={t("intro")} actions={<AddSourceDialog />} />
       <div className="rounded-lg border p-3 text-sm">
         <p className="font-medium">{t("planTitle")}</p>
