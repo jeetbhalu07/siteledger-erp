@@ -1,6 +1,10 @@
 # Phase 0 — Foundation: completion report
 
-Date: 2026-12-08 · Branch: `phase-0/foundation` (not merged, not pushed) · Status: **complete, awaiting owner review and approval**.
+Date: 2026-12-08 · **Updated 2026-12-09** (GitHub + CI verification) · Branch: `phase-0/foundation` (pushed, **not merged**) ·
+Status: **complete, CI green, awaiting owner review and approval of the pull request**.
+
+**Repository:** https://github.com/jeetbhalu07/siteledger-erp — **private** (verified: `visibility: PRIVATE`).
+**Verified commit:** `474666473346dfa21ec20b707da44ba9ef412d41` · **CI run:** https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48246217073 — all three jobs green (§16).
 Phase 1 has **not** been started. No accounting, GST, labour or other business logic exists.
 
 **Status labels.**
@@ -30,8 +34,8 @@ Phase 1 has **not** been started. No accounting, GST, labour or other business l
 | 0.12 | File storage | **Verified** | *Deviation:* encrypted uploads through the app instead of presigned MinIO (ADR-0020). *Deferred:* client-side image compression (first photo upload is Phase 2). |
 | 0.13 | Worker + `/api/health` | **Verified** | Health reports database, storage and jobs. |
 | 0.14 | Backup/restore (dev) | **Verified** | Backup → destroy → restore → E2E drill passed. |
-| 0.15 | Dockerfile, prod compose, Nginx | **Verified at `9ea3fd1`** | Full-stack smoke test passed. Images not rebuilt after later commits (see §16). |
-| 0.16 | CI + gitleaks | **gitleaks Verified; CI Implemented / Unverified** | Pre-commit gitleaks is active. The workflow passes actionlint but has never run — **blocked: no GitHub remote** (needs your approval). |
+| 0.15 | Dockerfile, prod compose, Nginx | **Verified in CI** | App, worker, tools built by BuildKit in GitHub Actions, Trivy-scanned (0 HIGH/CRITICAL) and smoke-tested (18/18) at the verified commit (§11, §12). |
+| 0.16 | CI + gitleaks | **Verified in CI** | Full pipeline green on GitHub Actions (§16); gitleaks pre-commit hook + full-history scan in CI. |
 | 0.17 | Seed (roles, Super Admin from env) | **Verified** | A fresh admin is forced to change the password and enrol 2FA (E2E). |
 
 ## 2. Implemented functionality
@@ -102,40 +106,40 @@ Details: `docs/11-security-architecture.md`, ADRs 0016/0017/0019/0020/0024/0025,
 
 ## 7–10. Test and build results
 
-Full report: `docs/testing/phase-0-test-report.md`.
+Full report: `docs/testing/phase-0-test-report.md`. Same results locally (2026-12-09) and in CI (GitHub-hosted `ubuntu-latest`, PostgreSQL 16 service).
 
 | | Result |
 |---|---|
 | Unit | **30 / 30 pass** |
-| Integration (real PostgreSQL) | **107 / 107 pass** |
-| Browser (Playwright, production build) | **7 / 7 pass** (5 journeys + UI matrix with automatic overflow/heading/accessibility checks: 0 issues) |
+| Integration (real PostgreSQL) | **108 / 108 pass** (+1: `audit_verify` tenant scope, F-05) |
+| Browser (Playwright, production build, Chrome) | **10 / 10 pass** — 5 journeys, UI matrix (100 captures, 0 issues), 2 XSS tests, 1 cross-site action test |
+| Migrations + structure (`verify-db`) | pass — 5/5 migrations, RLS on 10 tables, grants, UTC, audit chains (CI: 27 chains / 97 records) |
 | Lint / typecheck / shellcheck / actionlint | pass |
-| Production build | pass; 14.4 s, 760 MB peak RSS; no secrets needed |
+| Production build | pass; no secrets needed |
 
-## 11. Docker image sizes (BuildKit, 2026-12-08, commit `9ea3fd1`)
+## 11. Docker image sizes (built by CI with BuildKit, 2026-12-09, `docker image ls`)
 
-| Image | Size | Notes |
-|---|---|---|
-| `app` | **348 MB** | Next.js standalone, node:22-alpine |
-| `worker` | **245 MB** | single 7 MB bundle, no `node_modules` (was 1.63 GB) |
-| `tools` (migrator) | 3.02 GB | full toolchain; one-shot only, never serves traffic |
+| Image | Size | Trivy (HIGH/CRITICAL, fixable) | Notes |
+|---|---|---|---|
+| `app` | **352 MB** | **0** | Next.js standalone on `node:22-alpine` (Alpine 3.25), npm/npx/corepack/yarn removed |
+| `worker` | **249 MB** | **0** | single bundle, no `node_modules`, package managers removed |
+| `tools` (migrator/seed) | **2.79 GB** | **0** | deps + sources + Prisma client, no `.next` (was 3.08 GB); package managers removed; one-shot only |
 
-## 12. Full-stack smoke test (2026-12-08, commit `9ea3fd1` + Nginx fixes)
+## 12. Full-stack smoke test (CI, 2026-12-09, the images scanned above)
 
-- **Stack:** Postgres, migrator, app, worker, Nginx with self-signed TLS, under compose project `siteledger-smoke`.
-- **Checks:**
-  - migrator exit 0;
-  - health returns database, storage and jobs OK;
-  - HTTP → HTTPS 301; signed-out home → login 307;
-  - HSTS and CSP headers present;
-  - 5 MB upload → 413; unauthenticated upload → 401;
-  - app and worker run as `node`; app filesystem is read-only;
-  - database port not published;
-  - sign-in POSTs get 429 after the burst; page loads stay 200;
-  - real Chrome sign-in through Nginx reaches the setup page with a `__Secure-` `HttpOnly` `SameSite=Lax` cookie; a forged Origin is rejected.
-- **Idle memory:** app 79 MB, worker 34 MB, Postgres 39 MB, Nginx 4 MB.
-- **Fixes found by this test:** build-time secret dependency; worker image size; Nginx Host forwarding; login rate-limit scope.
-- **Repeatable:** `scripts/smoke-stack.sh` (CI job `images`).
+`scripts/smoke-stack.sh` with `SMOKE_PREBUILT=1`: Postgres, migrator, app, worker, Nginx with self-signed TLS under compose project `siteledger-smoke`,
+generated secrets, removed with its volumes afterwards. **18 / 18 checks pass:**
+
+- migrator exited cleanly; health reports database, storage and jobs OK
+- HTTP → HTTPS 301; login page 200; signed-out home → login 307
+- HSTS and CSP headers present
+- 5 MB upload → 413 (Nginx); unauthenticated same-origin upload → 401
+- app and worker run as `node`; app root filesystem read-only
+- **no npm/npx/corepack/yarn in the app, worker and tools images** (new)
+- database port not published
+- sign-in POSTs → 429 after the burst; page loads stay 200
+
+Idle memory after the checks: app 87 MiB, worker 38 MiB, Postgres 41 MiB, Nginx 4 MiB.
 
 ## 13. Backup and restore verification
 
@@ -147,47 +151,75 @@ Full report: `docs/testing/phase-0-test-report.md`.
 
 ## 14. Security findings
 
-Source: `docs/security/phase-0-security-audit.md`. No critical or high findings.
+Source: `docs/security/phase-0-security-audit.md` (updated 2026-12-09). No open critical or high findings.
 
-**Fixed during the audit:**
-- TOTP/recovery-code replay race (Medium, F-01). Reproduced with 4/4 concurrent sign-ins succeeding; after the fix 1/4. Covered by a regression test.
-- Nginx Host forwarding (F-09).
-- Login rate-limit scope (F-10).
+**Fixed:**
+- **F-01 (Medium):** TOTP/recovery-code replay race. It was reproduced with 4/4 concurrent sign-ins succeeding; after the fix 1/4 succeeds. Covered by a regression test.
+- **F-03 (Medium):** no XSS test. Now covered by `xss.spec.ts`: payloads stored in names and typed into forms render as literal text on every screen and never execute. A second test proves the CSP blocks inline event handlers.
+- **F-05 (Low):** `audit_verify` can no longer verify another tenant's chain (migration `20261209090000_audit_verify_scope`, integration test).
+- **F-07 (Low):** cross-site server-action POSTs now get 403 from the proxy instead of a Next.js 500 (`security.spec.ts`).
+- **F-09, F-10:** Nginx Host forwarding and login rate-limit scope.
+- **CI/image findings (2026-12-09):** 35 HIGH/CRITICAL in the bundled npm CLI, removed from all runtime images.
 
-**Open:**
+**Open / deferred (remaining security limitations):**
 
-| ID | Severity | Issue | Status / remediation |
+| ID | Severity | Issue | Status |
 |---|---|---|---|
-| F-02 | Medium | CSP allows `'unsafe-inline'` scripts | Accepted (ADR-0019) |
-| F-03 | Medium | No dynamic XSS payload test | Phase 1 test backlog |
-| F-04 | Low | Recovery codes are unsalted SHA-256 | Open |
-| F-05 | Low | `audit_verify` accepts any chain key (returns counts only) | Open |
-| F-06 | Low | No encryption-key rotation | Open |
-| F-07 | Low | Forged Origin returns 500 instead of 403 | Open (cosmetic) |
+| F-02 | Medium | The CSP still permits inline `<script>` elements (`'unsafe-inline'`), because Next.js prerendered shells cannot use nonces and streamed RSC scripts cannot be hashed | Accepted, narrowed: `script-src-attr 'none'`, `frame-src 'none'`, `worker-src`/`manifest-src 'self'` added (ADR-0019 update). Mitigated by React escaping, the lint ban on `dangerouslySetInnerHTML` and the XSS E2E tests |
+| F-04 | Low | Recovery codes stored as unsalted SHA-256 | Deferred to pre-go-live hardening (Phase 8) together with F-06: the HMAC switch is one-way and its key must take part in key rotation |
+| F-06 | Low | No encryption-key rotation (no key id in ciphertexts) | Deferred to Phase 8 (format change + re-encryption job); key kept in the owner's password manager |
+| — | — | `main` has no technical branch protection (needs a paid GitHub plan) | Process control: PR-only merges with owner approval (ADR-0027) |
+| — | — | Historical commits `38569bb`, `4237c69`, `9ea3fd1` contain unmasked screenshots of throwaway E2E test credentials | Not reusable: the accounts no longer exist and the test DB is recreated on every run; history kept (audit doc, "Pre-push review") |
+| — | — | No external penetration test or real-certificate TLS scan; S3 driver untested against a real service | Before go-live (Phase 8, C-7) |
 
 ## 15. Dependency vulnerability findings
 
-- `npm audit`: 3 high, all one advisory: **GHSA-7589-6fvf-x4pw** (ReDoS in `effect`, via `prisma` → `@prisma/config`).
-- **Reachability:** only the Prisma CLI config loader uses it, at migrate/generate time. It is not in the app or worker images.
-- **Why not fixed:** npm's suggested fix is a downgrade to Prisma 6.
-- **Control:** accepted with an expiry date of 2027-03-31; `npm run audit:check` fails on anything else (ADR-0026).
-- **Not run yet:** Trivy image scan (configured in CI).
+- **`npm audit`: 0 vulnerabilities** (all severities).
+  - The former high advisory GHSA-7589-6fvf-x4pw (`effect` via `@prisma/config`) is fixed by a scoped npm override pinning the patched `effect` 3.22.6.
+  - The allowlist is empty; `npm run audit:check` still gates CI.
+- **Trivy:** 0 fixable HIGH/CRITICAL in the app, worker and tools images. Both the Alpine OS packages and the Node packages were scanned.
 
-## 16. CI/CD verification status
+## 16. CI/CD verification (GitHub Actions)
 
-| Check | Configured in CI | Verified locally | Verified in CI |
+Repository https://github.com/jeetbhalu07/siteledger-erp (private). Workflow `.github/workflows/ci.yml` runs on pushes to `main` and `phase-*/**`, and on pull requests.
+
+**Final run:** https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48246217073 on commit `474666473346dfa21ec20b707da44ba9ef412d41`.
+
+| Requirement | Job › step | Result |
+|---|---|---|
+| Full-history secret scanning | `secrets-scan` › gitleaks 8.30.1 (SHA-256-verified release) over all refs | ✅ 21 commits (all refs), checksum OK, no leaks |
+| Dependency install | `verify` › `npm ci` | ✅ |
+| Typecheck, ESLint, shellcheck | `verify` | ✅ |
+| Unit tests | `verify` › `npm test` | ✅ 30/30 |
+| Integration tests (PostgreSQL 16), incl. organization isolation (RLS, services, authz matrix) and authentication | `verify` › `npm run test:integration` | ✅ 108/108 |
+| Database migrations + structure (RLS, grants, UTC, audit chains) | `verify` › `verify-db` | ✅ 5/5 migrations |
+| Production Next.js build | `verify` › `npm run build` | ✅ |
+| Browser tests incl. security regressions (XSS, cross-site actions, isolation through the UI) | `verify` › `npm run test:e2e` | ✅ 10/10 |
+| Dependency vulnerability gate | `verify` › `npm run audit:check` | ✅ 0 advisories |
+| App, worker, tools image builds (BuildKit) | `images` | ✅ 352 MB / 249 MB / 2.79 GB |
+| Container scanning (Trivy, HIGH/CRITICAL, exit 1) | `images` › 3 × trivy-action (pinned commit of signed `v0.36.0`) | ✅ 0 / 0 / 0 |
+| Full-stack production smoke test | `images` › `scripts/smoke-stack.sh` | ✅ 18/18 |
+
+All test jobs use isolated, throwaway environments:
+- a CI-only PostgreSQL service with per-run random secrets;
+- a smoke stack with generated secrets and its own compose project, removed with `down -v`.
+
+No production database, production secret or Furniture ERP resource is involved.
+
+**Failures found and fixed on the way to green** (each root-caused; no test, scan or threshold relaxed):
+
+| Run | Failure | Root cause | Fix |
 |---|---|---|---|
-| TypeScript, ESLint, shellcheck | ✅ | ✅ | ❌ not run |
-| Unit / integration tests | ✅ (Postgres 16 service) | ✅ | ❌ |
-| Database migrations + structure (`verify-db`) | ✅ | ✅ | ❌ |
-| Playwright browser tests | ✅ | ✅ | ❌ |
-| Production build | ✅ | ✅ | ❌ |
-| Docker image builds (BuildKit) | ✅ | ✅ at `9ea3fd1` | ❌ |
-| Container smoke test | ✅ (`scripts/smoke-stack.sh`) | ✅ manually at `9ea3fd1`; the script itself has not run | ❌ |
-| Secret scanning (gitleaks) | ✅ | ✅ | ❌ |
-| Dependency scanning (`audit:check`, Trivy) | ✅ | ✅ `audit:check` only | ❌ |
+| 48237632914 | typecheck: 28 × TS2304 `PageProps` | `.next/types` only exists after a local build | `typecheck` runs `next typegen` first |
+| 48237968849 | images: action not found | upstream removed tag `0.28.0` | pin the signed `v0.36.0` commit (provenance checked) |
+| 48238716878 | image build: `/app/public` not found | empty directory not tracked by git | build stage creates `public/` |
+| 48239713521 | Trivy: 35 HIGH/CRITICAL | npm CLI bundled in `node:22-alpine` | package managers removed from all runtime images |
+| 48241139374 | runner out of disk | double image storage, rebuild in the smoke test, `.next` in tools | `docker` driver, reuse scanned images, slim tools |
+| 48242988072 | smoke: upload 403 instead of 401 | workflow-level `APP_URL` leaked into compose (shell env beats `--env-file`) | job-scoped env; smoke script unsets compose variables |
+| 48244627371 | (green) secret scan covered only the pushed commit | gitleaks-action push-event behaviour | verified full-history gitleaks scan |
 
-**Blocked:** there is no remote repository. Creating a **private** GitHub repository and pushing needs your approval (GitHub CLI is signed in on this machine). Until then the workflow is syntax-checked (actionlint) only.
+**Branch protection:** not available. GitHub answered *"Upgrade to GitHub Pro or make this repository public to enable this feature"* (HTTP 403).
+Per your decision there is no purchase and no public repository. Instead, a PR-based workflow with your manual approval applies (ADR-0027, CLAUDE.md).
 
 ## 17. Performance (this machine: M2, 8 GB RAM; native PostgreSQL; production server on localhost)
 
@@ -200,22 +232,22 @@ Source: `docs/security/phase-0-security-audit.md`. No critical or high findings.
 
 ## 18. Known issues
 
-1. **CI has never run** (no remote) — §16.
-2. **Container images not rebuilt since `9ea3fd1`.** Later changes are covered by native tests; CI will rebuild them.
-3. **Security findings F-02 to F-07** — §14.
-4. **Dev database timestamps** written before the UTC fix are skewed (dev data only).
-5. **The tools image is 3 GB** (one-shot migrator; could be slimmed later).
-6. **Furniture ERP incident (separate project; unresolved):**
+1. **Remaining security limitations:** F-02 (inline `<script>` elements still permitted by the CSP), F-04 and F-06 deferred, no branch protection, no external pen test (§14).
+2. **Dev database timestamps** written before the UTC fix are skewed (dev data only).
+3. **The tools image is 2.79 GB** (one-shot migrator; a production-only dependency set is a Phase 8 option).
+4. **Furniture ERP incident (separate project; unresolved, untouched since):**
    - `docs/incidents/2026-12-08-furniture-erp-docker-vm.md`;
    - its local Supabase database's `public` schema has 0 tables after recovery, and we don't know whether that matches the state before;
    - its Supabase image has a missing layer;
    - a read-only diagnostic plan is ready and awaits your approval.
-7. **Disk space:** 11 GB free on the Mac (96% used). Check before large builds.
-8. **Not covered yet:**
+5. **Disk space on the Mac** is low (about 11 GB free). Images are built only by CI; there are no local Docker builds.
+6. **Not covered yet:**
    - real-device testing; screen-reader walkthrough or axe audit;
    - native-speaker review of the Gujarati copy;
    - S3 driver against a real service.
-9. **Deferred Phase 0 items** (§1): boundary lint plugin, `/dev/ui` gallery, `NumberSequence`, policy registry viewer, client-side image compression.
+7. **Deferred items:**
+   - Phase 0 (§1): boundary lint plugin, `/dev/ui` gallery, `NumberSequence`, policy registry viewer, client-side image compression.
+   - Security (§14): F-04, F-06.
 
 ## 19. Infrastructure isolation rules
 
@@ -231,9 +263,16 @@ Full rules: `docs/runbooks/infrastructure-isolation.md` and CLAUDE.md. Enforced 
 
 ## 20. Git commit history (`phase-0/foundation`, newest first)
 
-The final checkpoint commit is listed in the hand-over message. History before this report:
-
 ```
+4746664 CI: scan the full git history for secrets on every run
+2c517c0 CI: keep the test job's environment out of the production smoke stack
+1490074 CI/Docker: stop running out of runner disk in the images job
+16df3f1 Docker: remove bundled package managers from runtime images (Trivy HIGH/CRITICAL)
+cb45df3 Docker: create public/ in the build stage
+37ff63b CI: pin trivy-action v0.36.0 by commit SHA
+8a125bf CI: generate Next.js route types before typechecking
+5ff14f9 Security: XSS regression tests, stricter CSP, audit_verify tenant scope, 403 for cross-site actions, patched effect
+2df2d60 Phase 0 completion: report, ADRs 0016-0026, runbooks, test report, docs sync
 b5cda6c UI review: screen matrix (5 widths, en/gu, light/dark), layout and a11y fixes
 d8f3d5c CI: migration/structure check, shellcheck, BuildKit images, full-stack smoke test
 30b726d Security audit: fix TOTP/recovery-code replay race, add session tests, audit report
@@ -245,7 +284,9 @@ cc5dd9b test: make job tests independent of other test files
 38569bb Phase 0: tests (unit, integration, authz matrix, E2E), lint guard rails, UTC sessions
 890504b Phase 0: app shell, sign-in, account setup and settings screens
 b3e788a Phase 0: scaffold, schema with RLS and audit chain, auth, RBAC, files, jobs
-b1519e7 (main) docs: planning v2 — architecture, accounting rules, roadmap, decision register
+b1519e7 docs: planning v2 — architecture, accounting rules, roadmap, decision register   (main)
+
+The documentation commit that adds this report is the next commit on top; its CI run is linked in the pull request.
 ```
 
 ## 21. Local application startup
@@ -276,10 +317,10 @@ Not yet done, all waiting on hosting (C-7): a real server, domain, certificates,
 
 | Item | Status |
 |---|---|
-| Phase 0 acceptance criteria met (except CI run) | ✅ |
+| Phase 0 acceptance criteria met, CI green on GitHub Actions | ✅ |
 | Owner reviewed the running app and screenshots | ⏳ **your review** |
 | Owner approval to start Phase 1 | ⏳ |
-| Private GitHub remote approved, so CI runs green | ⏳ decision needed |
+| Private GitHub repository, CI green, pull request open | ✅ — PR awaiting your approval (not merged) |
 | C-1 legal structure and owners (blocks CoA seeding) | 🛑 open |
 | C-4 GST status (blocks tax accounts) | 🛑 open |
 | CA review of the chart-of-accounts template (C-1e) | 🛑 open |

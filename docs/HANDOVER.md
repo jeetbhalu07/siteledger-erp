@@ -4,6 +4,45 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-09 — Session 4: Private GitHub repository and CI verification (complete, awaiting PR approval)
+
+**Done**
+- Pre-push review:
+  - full-history gitleaks found no leaks;
+  - the historical unmasked screenshots hold only throwaway E2E credentials, which are no longer valid (accounts gone; the test DB is recreated every run), so history was kept.
+- Security work:
+  - XSS E2E tests (`xss.spec.ts`, F-03);
+  - CSP narrowed (`script-src-attr 'none'` …, ADR-0019 update);
+  - `audit_verify` tenant scope (F-05, migration `20261209090000_audit_verify_scope`);
+  - 403 for cross-site server actions (F-07);
+  - `effect` override, so `npm audit` reports 0;
+  - F-04 and F-06 deferred with reasons.
+- Private repo https://github.com/jeetbhalu07/siteledger-erp (owner did the `gh auth refresh -s workflow` sign-in).
+  - `main` and `phase-0/foundation` pushed.
+  - Branch protection refused (paid feature), so a PR-only process applies (ADR-0027, CLAUDE.md).
+- CI is green: secrets-scan (full history), verify (lint, typecheck, unit 30, integration 108, verify-db, build, E2E 10, audit), images (3 builds, Trivy 0/0/0, smoke 18/18).
+  - Seven root-caused fixes on the way; see completion report §16.
+  - Runtime images no longer contain npm/npx/corepack/yarn.
+- Docs: completion report, test report, security audit, deployment runbook, ADR-0027, CLAUDE.md, PROGRESS.
+- Pull request `phase-0/foundation` → `main` opened, **not merged**.
+
+**Current state**
+- The local app runs natively (production build on http://localhost:3000 + worker) against DB `siteledger`, now with migration 5/5.
+- No production deployment. Phase 1 not started. Furniture ERP untouched.
+
+**Waiting on the owner**
+1. Review of the PR and the running app, then written approval to merge into `main`.
+2. Approval to start Phase 1.
+3. Answers to C-1…C-7 (C-1 and C-4 before any CoA/tax seed).
+4. Furniture ERP: decision on the read-only diagnostic plan (separate project).
+
+**Next steps (only after approval)**
+1. Merge the PR (owner), then start `phase-1/<topic>` from `main`.
+2. Phase 1 backlog from Phase 0: boundary lint plugin, `NumberSequence`, policy registry viewer.
+3. Phase 8 security backlog: recovery-code HMAC (F-04) + key rotation (F-06), external pen test, real-certificate TLS scan.
+
+---
+
 ## 2026-12-08 — Session 3: Phase 0 implementation (complete, awaiting sign-off)
 
 **Done**

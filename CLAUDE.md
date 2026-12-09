@@ -53,7 +53,7 @@ Incident 2026-12-08: a SiteLedger image build filled another project's Docker VM
 - Only databases named `siteledger` (dev), `siteledger_test` (tests), `siteledger_restore_check` / `siteledger_<suffix>` (restores). Guards in `src/config/database-guard.ts` and `scripts/lib-env.sh` enforce this — never weaken them.
 - Destructive DB operations require the typed database name or `SITELEDGER_CONFIRM=<db>`; never set it for anything but `siteledger_test` in automation.
 - **Never use another project's Docker context** (e.g. `colima-furniture-erp`) — never build, run, prune or restart anything in it, and never touch the Furniture ERP containers, images, volumes or the backup `~/Backups/colima-furniture-erp-datadisk-before-repair-20261208-1316`.
-- Images are built by CI, or locally only via `scripts/docker-build.sh` in a dedicated `siteledger*` context with ≥ 20 GB free disk. Use BuildKit. Temporary stacks use their own compose project name and are removed with `down -v`.
+- Images are built by CI (GitHub Actions: BuildKit build, Trivy HIGH/CRITICAL gate, full-stack smoke test), or locally only via `scripts/docker-build.sh` in a dedicated `siteledger*` context with ≥ 20 GB free disk. Use BuildKit. Runtime images contain no npm/npx/corepack/yarn (ADR-0027); never add them back. Temporary stacks use their own compose project name and are removed with `down -v`.
 - Never change the user's global Docker config or default context.
 - The owner's machine is a MacBook Pro M2 with 8 GB RAM: keep one dev server at a time, no unnecessary containers, check free disk before large builds.
 
@@ -66,7 +66,7 @@ Planned for later phases: Recharts, TanStack Table, @react-pdf/renderer, ExcelJS
 npm run setup:dev                 # once: roles, siteledger + siteledger_test DBs, .env with random secrets, dev backup key pair
 npm run db:migrate && npm run db:seed   # migrations; first org + Super Admin from SEED_* in .env
 npm run dev                       # http://localhost:3000  (worker: npm run worker)
-npm run lint | typecheck | test | test:integration | test:e2e   # e2e: production build on :3100 against siteledger_test
+npm run lint | typecheck | test | test:integration | test:e2e   # typecheck runs `next typegen` first; e2e: production build on :3100 against siteledger_test
 npm run build                     # next build (no secrets needed) + worker bundle
 npm run verify:db                 # structure: migrations, RLS, grants, UTC, audit chains
 npm run backup | backup:verify -- --identity <key> | restore
@@ -77,8 +77,12 @@ scripts/smoke-stack.sh            # full prod-stack smoke test — CI or dedicat
 Phase 1 adds `npm run verify:ledger` (reconciliation invariants).
 
 ## Git
-- `main` is protected by convention: work on `phase-N/<topic>` branches and merge after the owner signs off on the demo.
+- Remote: `origin` = https://github.com/jeetbhalu07/siteledger-erp (**private** — never make it public).
+- `main` has **no technical branch protection** (needs a paid GitHub plan; owner chose not to buy one). It is protected by process (ADR-0027):
+  work on `phase-N/<topic>` branches, open a pull request into `main`, CI must be green on the PR's last commit, and the
+  owner approves the merge in writing. Never push directly to `main`, never force-push, never delete remote branches,
+  and never merge a PR yourself.
 - Use small, descriptive commits. Keep migrations in the same commit as the code that uses them.
 - A gitleaks pre-commit hook is active (`git config core.hooksPath .githooks`).
-- Never push or create a remote repository without the owner's approval.
+- Pushing the current phase branch is allowed; creating other remotes/repositories needs the owner's approval.
 - Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.

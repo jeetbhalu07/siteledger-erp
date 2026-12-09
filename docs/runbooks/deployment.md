@@ -1,7 +1,7 @@
 # Runbook — Production deployment (single host, Docker Compose)
 
-Status (2026-12-08): stack implemented and smoke-tested locally with a self-signed certificate
-(`scripts/smoke-stack.sh`). Not yet deployed to a real server — hosting is decision **C-7**.
+Status (2026-12-09): stack built, Trivy-scanned and smoke-tested with a self-signed certificate in CI on every push
+(`scripts/smoke-stack.sh`, 18 checks). Not yet deployed to a real server — hosting is decision **C-7**.
 
 ## Components (`docker/compose.prod.yml`, project name `siteledger`)
 
@@ -9,8 +9,8 @@ Status (2026-12-08): stack implemented and smoke-tested locally with a self-sign
 |---|---|---|
 | `db` | `postgres:16-alpine` | internal network only; first start creates `siteledger_owner`, `siteledger_app` and database `siteledger` (`docker/postgres/init-roles.sh`) |
 | `migrate` | `Dockerfile` target `tools` | one-shot: `prisma migrate deploy` + pg-boss setup; app and worker start only after it succeeds |
-| `app` | target `app` (Next.js standalone, 348 MB) | non-root, read-only root FS, `cap_drop: ALL`, healthcheck `/api/health`, 768 MB limit |
-| `worker` | target `worker` (single bundle, 245 MB) | pg-boss jobs (audit chain verification 02:30 IST, cleanup 03:00 IST) |
+| `app` | target `app` (Next.js standalone, 352 MB) | non-root, read-only root FS, `cap_drop: ALL`, healthcheck `/api/health`, 768 MB limit |
+| `worker` | target `worker` (single bundle, 249 MB) | pg-boss jobs (audit chain verification 02:30 IST, cleanup 03:00 IST) |
 | `nginx` | `nginx:1.27-alpine` | only published service (80 → 443 redirect, TLS 1.2/1.3, HSTS, rate limits, body limits) |
 
 Runtime images (`app`, `worker`, `tools`) contain no npm/npx/corepack/yarn: the npm CLI bundled with the Node.js base
@@ -48,7 +48,7 @@ The migrator runs first; migrations must be backward-compatible (expand → migr
 
 ## Building images
 
-- Preferred: CI (`.github/workflows/ci.yml`, job `images`: BuildKit build, Trivy scan, full-stack smoke test).
+- Preferred: CI (`.github/workflows/ci.yml`, job `images`: BuildKit build of app/worker/tools, Trivy scan of each, full-stack smoke test of the scanned images).
 - Locally only in a dedicated SiteLedger Docker context: `DOCKER_CONTEXT=colima-siteledger scripts/docker-build.sh` (refuses other contexts and < 20 GB free disk; see `infrastructure-isolation.md`).
 
 ## Before go-live (open)

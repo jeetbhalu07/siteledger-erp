@@ -28,5 +28,6 @@
 | [0024](0024-nginx-edge-and-container-hardening.md) | Nginx edge configuration and container hardening | Accepted |
 | [0025](0025-age-encrypted-backups.md) | Backups encrypted with age public keys | Accepted |
 | [0026](0026-dependency-advisory-acceptance.md) | Dependency advisories: gate with a dated allowlist | Accepted |
+| [0027](0027-ci-pipeline-and-release-workflow.md) | CI pipeline, runtime-image hardening, pull-request release workflow | Accepted |
 
 New ADRs: copy the format, next number, add to this table. Superseded ADRs keep their file with status `Superseded by ADR-xxxx`.

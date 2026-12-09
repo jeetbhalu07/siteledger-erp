@@ -1,12 +1,12 @@
 # Project Progress Tracker
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 ## Overall status
 | Phase | Name | Status | Blocked by | Branch | Sign-off |
 |------|------|--------|-----------|--------|---------|
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
-| 0 | Foundation | ✅ Complete — awaiting owner review & sign-off (CI not yet run: no remote) | — | phase-0/foundation | ⏳ |
+| 0 | Foundation | ✅ Complete — CI green on GitHub Actions; PR into `main` awaiting owner approval | — | phase-0/foundation | ⏳ |
 | 1 | Configuration & ledger core | ⏸ Not started | C-1, C-4 (seed only) | — | — |
 | 2 | Sites, quick entry & Rojmel | ⏸ | C-7 (staging) | — | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
@@ -51,12 +51,14 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 - [x] 0.12 File storage *(encrypted proxied uploads, ADR-0020; client image compression deferred to Phase 2)*
 - [x] 0.13 pg-boss worker, health route
 - [x] 0.14 Backup/restore scripts (dev) — drill passed
-- [x] 0.15 Dockerfile + prod compose + Nginx — smoke-tested at 9ea3fd1
-- [ ] 0.16 CI + gitleaks — gitleaks ✅; workflow written and actionlint-clean but **never run** (no remote; needs owner approval)
+- [x] 0.15 Dockerfile + prod compose + Nginx — built, Trivy-scanned (0 HIGH/CRITICAL) and smoke-tested (18/18) in CI
+- [x] 0.16 CI + gitleaks — private repo `jeetbhalu07/siteledger-erp`, full pipeline green (completion report §16); full-history gitleaks in CI
 - [x] 0.17 Seed (roles, Super Admin from env)
 
 ## Phase 0 extras completed
 - [x] Security audit (`docs/security/phase-0-security-audit.md`), F-01 replay race fixed
 - [x] UI review matrix (`docs/ui-review-phase-0.md`)
 - [x] Infrastructure isolation guards + runbook; incident record for the Furniture ERP VM
-- [x] ADRs 0016–0026; deployment, backup and isolation runbooks; test report
+- [x] ADRs 0016–0027; deployment, backup and isolation runbooks; test report
+- [x] Pre-push history/screenshot review (no reusable credentials); XSS + cross-site-action E2E tests; CSP narrowed; F-05, F-07 fixed; npm audit 0
+- [x] GitHub private repository, CI green, PR into `main` opened (not merged)
