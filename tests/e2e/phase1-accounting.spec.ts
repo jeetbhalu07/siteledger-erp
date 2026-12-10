@@ -26,9 +26,16 @@ async function shot(page: Page, name: string) {
 }
 
 async function pick(page: Page, label: string, option: string) {
-  await page.getByRole("combobox", { name: label, exact: true }).click();
-  // Only the popover that is open now (a previous one may still be animating closed).
-  await page.locator('[data-slot="popover-content"][data-state="open"]').getByRole("option", { name: option }).click();
+  const open = page.locator('[data-slot="popover-content"][data-state="open"]');
+  // A click while the previous picker is still closing is taken as an "outside click" and opens nothing:
+  // wait until no picker is open, then open this one, and retry the opening click only if no picker appeared.
+  await expect(open).toHaveCount(0);
+  await expect(async () => {
+    if ((await open.count()) === 0) await page.getByRole("combobox", { name: label, exact: true }).click();
+    await expect(open).toHaveCount(1, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  await open.getByRole("option", { name: option }).click();
+  await expect(open).toHaveCount(0);
 }
 
 /**
