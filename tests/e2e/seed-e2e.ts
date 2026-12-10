@@ -77,9 +77,19 @@ async function seedDemoAccounting(createOrg: Fx["createOrg"], createUser: Fx["cr
   await ownerDb.userPreference.create({ data: { userId: accountant.user.id, key: "uiMode", value: "advanced" } });
   const clerk = await addMember(org.id, ["data_entry"]);
   await ownerDb.user.update({ where: { id: clerk.user.id }, data: { name: "Ravi Mehta" } });
+  // Phase 2 (sites and parties): an owner who manages sites, and two site supervisors (one per site).
+  const siteOwner = await createUser({ name: "Nita Desai", totp: true });
+  await addMember(org.id, ["owner"], { userId: siteOwner.user.id, allSites: true });
+  const supervisor = await addMember(org.id, ["site_supervisor"]);
+  await ownerDb.user.update({ where: { id: supervisor.user.id }, data: { name: "Mahesh Patel" } });
+  const otherSupervisor = await addMember(org.id, ["site_supervisor"]);
+  await ownerDb.user.update({ where: { id: otherSupervisor.user.id }, data: { name: "Suresh Joshi" } });
   return {
     accountant: { email: accountant.user.email, password: accountant.password, totpSecret: accountant.totpSecret },
     clerk: { email: clerk.user.email, password: clerk.password },
+    owner: { email: siteOwner.user.email, password: siteOwner.password, totpSecret: siteOwner.totpSecret },
+    supervisor: { email: supervisor.user.email, password: supervisor.password },
+    otherSupervisor: { email: otherSupervisor.user.email, password: otherSupervisor.password },
   };
 }
 

@@ -2,11 +2,11 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { withTenantTx } from "../db";
 import { AppError } from "../authz/errors";
-import { authorize, can, type AuthContext } from "../authz/authorize";
+import { authorize, can, canAccessSite, type AuthContext } from "../authz/authorize";
 import { recordAudit } from "../audit/service";
 import { decryptBytes, encryptBytes, sha256Hex } from "../security/crypto";
 import type { RequestInfo } from "../security/request-info";
-import { FILE_PURPOSES, isFilePurpose } from "./purposes";
+import { FILE_PURPOSES, isFilePurpose, isSiteScoped } from "./purposes";
 import { sniffMime } from "./sniff";
 import { storage } from "./storage";
 
@@ -63,6 +63,11 @@ export async function readFile(auth: AuthContext, attachmentId: string) {
   if (!attachment || !isFilePurpose(attachment.purpose)) throw new AppError("NOT_FOUND");
   const readPermission = FILE_PURPOSES[attachment.purpose].read;
   if (readPermission && !can(auth, readPermission)) throw new AppError("NOT_FOUND");
+  if (isSiteScoped(attachment.purpose)) {
+    // Linked: only people with access to that site. Not yet linked: only the person who uploaded it.
+    const linked = attachment.ownerType === "site" && attachment.ownerId;
+    if (linked ? !canAccessSite(auth, attachment.ownerId!) : attachment.uploadedById !== auth.userId) throw new AppError("NOT_FOUND");
+  }
   const bytes = decryptBytes(await storage().get(attachment.storageKey), fileContext(attachment.id));
   if (sha256Hex(bytes) !== attachment.sha256) throw new AppError("INTERNAL");
   return { bytes, mime: attachment.mime, fileName: attachment.fileName };

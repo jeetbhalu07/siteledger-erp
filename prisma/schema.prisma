@@ -124,19 +124,20 @@ model Organization {
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships Membership[]
-  roles       Role[]
-  sites       Site[]
-  attachments Attachment[]
-  policies    PolicySetting[]
-  books       Book[]
-  fiscalYears FiscalYear[]
-  sequences   NumberSequence[]
-  profile     BusinessProfile?
-  owners      BusinessOwner[]
+  memberships   Membership[]
+  roles         Role[]
+  sites         Site[]
+  attachments   Attachment[]
+  policies      PolicySetting[]
+  books         Book[]
+  fiscalYears   FiscalYear[]
+  sequences     NumberSequence[]
+  profile       BusinessProfile?
+  owners        BusinessOwner[]
   importSources ImportSource[]
-  vouchers    Voucher[]
-  imports     ImportBatch[]
+  vouchers      Voucher[]
+  imports       ImportBatch[]
+  parties       Party[]
 
   @@map("organization")
 }
@@ -150,11 +151,12 @@ model Membership {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  roles        MembershipRole[]
-  sites        MembershipSite[]
-  stakeholders BusinessOwner[]
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roles           MembershipRole[]
+  sites           MembershipSite[]
+  stakeholders    BusinessOwner[]
+  supervisedSites Site[]           @relation("SiteSupervisor")
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -212,24 +214,220 @@ enum SiteStatus {
   CLOSED
 }
 
-/// Minimal site record for site-level authorization. Extended in Phase 2.
-model Site {
-  id             String     @id @default(uuid(7)) @db.Uuid
-  organizationId String     @map("organization_id") @db.Uuid
-  code           String
-  name           String
-  status         SiteStatus @default(UPCOMING)
-  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+enum SiteProjectType {
+  RESIDENTIAL
+  COMMERCIAL
+  INDUSTRIAL
+  INFRASTRUCTURE
+  RENOVATION
+  OTHER
+}
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  members      MembershipSite[]
-  journalLines JournalLine[]
-  voucherLines VoucherLine[]
+/// How the contract is priced. A record for people only; nothing is posted from it.
+enum SiteContractType {
+  LUMP_SUM
+  ITEM_RATE
+  LABOUR_ONLY
+  COST_PLUS
+  OTHER
+}
+
+/// A construction site (project). Operational record; money comes only from the ledger.
+/// CLOSED (financial closure) is reserved for Phase 7 and cannot be reached in Phase 2.
+model Site {
+  id                     String            @id @default(uuid(7)) @db.Uuid
+  organizationId         String            @map("organization_id") @db.Uuid
+  code                   String
+  name                   String
+  nameGu                 String?           @map("name_gu")
+  status                 SiteStatus        @default(UPCOMING)
+  clientPartyId          String?           @map("client_party_id") @db.Uuid
+  projectType            SiteProjectType?  @map("project_type")
+  contractType           SiteContractType? @map("contract_type")
+  /// Agreed contract value, a record only (not revenue; billing is Phase 6).
+  contractAmount         Decimal?          @map("contract_amount") @db.Decimal(18, 2)
+  contractDate           DateTime?         @map("contract_date") @db.Date
+  startDate              DateTime?         @map("start_date") @db.Date
+  expectedEndDate        DateTime?         @map("expected_end_date") @db.Date
+  actualEndDate          DateTime?         @map("actual_end_date") @db.Date
+  /// Retention percentage written in the contract, a record only.
+  retentionPct           Decimal?          @map("retention_pct") @db.Decimal(5, 2)
+  addressLine            String?           @map("address_line")
+  city                   String?
+  district               String?
+  state                  String?
+  pincode                String?
+  latitude               Decimal?          @db.Decimal(9, 6)
+  longitude              Decimal?          @db.Decimal(9, 6)
+  contactName            String?           @map("contact_name")
+  contactPhone           String?           @map("contact_phone")
+  supervisorMembershipId String?           @map("supervisor_membership_id") @db.Uuid
+  /// Latest recorded progress (copy of the newest site_progress row).
+  progressPct            Decimal           @default(0) @map("progress_pct") @db.Decimal(5, 2)
+  notes                  String?
+  createdById            String?           @map("created_by_id") @db.Uuid
+  version                Int               @default(1)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client        Party?             @relation(fields: [organizationId, clientPartyId], references: [organizationId, id], onDelete: Restrict)
+  supervisor    Membership?        @relation("SiteSupervisor", fields: [supervisorMembershipId], references: [id], onDelete: SetNull)
+  members       MembershipSite[]
+  journalLines  JournalLine[]
+  voucherLines  VoucherLine[]
+  milestones    SiteMilestone[]
+  progress      SiteProgress[]
+  changeOrders  SiteChangeOrder[]
+  statusChanges SiteStatusChange[]
 
   @@unique([organizationId, code])
   @@unique([organizationId, id])
+  @@index([organizationId, status])
   @@map("site")
+}
+
+enum MilestoneStatus {
+  PLANNED
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+model SiteMilestone {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  siteId         String          @map("site_id") @db.Uuid
+  title          String
+  titleGu        String?         @map("title_gu")
+  plannedDate    DateTime?       @map("planned_date") @db.Date
+  doneDate       DateTime?       @map("done_date") @db.Date
+  status         MilestoneStatus @default(PLANNED)
+  sortOrder      Int             @default(0) @map("sort_order")
+  notes          String?
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site Site @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+
+  @@index([organizationId, siteId])
+  @@map("site_milestone")
+}
+
+/// Progress history. Rows are never changed or removed; the newest row is copied to site.progress_pct.
+model SiteProgress {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  siteId         String   @map("site_id") @db.Uuid
+  asOf           DateTime @map("as_of") @db.Date
+  progressPct    Decimal  @map("progress_pct") @db.Decimal(5, 2)
+  note           String?
+  recordedById   String   @map("recorded_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  site Site @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+
+  @@index([organizationId, siteId, asOf])
+  @@map("site_progress")
+}
+
+enum ChangeOrderStatus {
+  PROPOSED
+  APPROVED_BY_CLIENT
+  REJECTED
+}
+
+/// Extra or changed work agreed with the client. A record only in Phase 2 (billing is Phase 6).
+model SiteChangeOrder {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  siteId         String            @map("site_id") @db.Uuid
+  number         String
+  description    String
+  amount         Decimal           @db.Decimal(18, 2)
+  status         ChangeOrderStatus @default(PROPOSED)
+  decidedOn      DateTime?         @map("decided_on") @db.Date
+  createdById    String            @map("created_by_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site Site @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, siteId, number])
+  @@map("site_change_order")
+}
+
+/// Every status change of a site with its reason (append-only).
+model SiteStatusChange {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  siteId         String      @map("site_id") @db.Uuid
+  fromStatus     SiteStatus? @map("from_status")
+  toStatus       SiteStatus  @map("to_status")
+  reason         String?
+  changedById    String      @map("changed_by_id") @db.Uuid
+  changedAt      DateTime    @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  site Site @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+
+  @@index([organizationId, siteId, changedAt])
+  @@map("site_status_change")
+}
+
+// ───────────────────────── Phase 2: parties ─────────────────────────
+
+/// Phase 2 screens offer CLIENT, SUPPLIER, CONTRACTOR and OTHER; the rest are used by later phases.
+enum PartyKind {
+  CLIENT
+  SUPPLIER
+  CONTRACTOR
+  WORKER
+  EMPLOYEE
+  LENDER
+  OTHER
+}
+
+/// A client, supplier, contractor or other counterparty. No opening balance here (gate G6); balances come from the ledger.
+/// Parties are never deleted (guard trigger): they are made inactive so history keeps its references.
+model Party {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  code           String
+  name           String
+  nameGu         String?     @map("name_gu")
+  /// Lower-case name without spaces or punctuation, for the duplicate check.
+  nameKey        String      @map("name_key")
+  kinds          PartyKind[]
+  contactPerson  String?     @map("contact_person")
+  phone          String?
+  altPhone       String?     @map("alt_phone")
+  email          String?
+  addressLine    String?     @map("address_line")
+  city           String?
+  state          String?
+  pincode        String?
+  /// Recorded as given; nothing about GST is assumed or posted from it.
+  gstin          String?
+  /// PAN, encrypted (AES-256-GCM, context party:<id>:pan). Only the masked form is shown without party.manage.
+  panEnc         String?     @map("pan_enc")
+  panMasked      String?     @map("pan_masked")
+  /// Bank details JSON (name, account no., IFSC), encrypted (context party:<id>:bank).
+  bankEnc        String?     @map("bank_enc")
+  bankMasked     String?     @map("bank_masked")
+  notes          String?
+  isActive       Boolean     @default(true) @map("is_active")
+  createdById    String      @map("created_by_id") @db.Uuid
+  version        Int         @default(1)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  clientSites  Site[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, nameKey])
+  @@map("party")
 }
 
 model MembershipSite {
@@ -612,32 +810,32 @@ enum AuthorityLevel {
 
 /// Owner / partner / director register (foundation; owner accounts and personal books come later).
 model BusinessOwner {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  organizationId String    @map("organization_id") @db.Uuid
-  name           String
-  nameGu         String?   @map("name_gu")
-  role           OwnerRole
+  id                  String                  @id @default(uuid(7)) @db.Uuid
+  organizationId      String                  @map("organization_id") @db.Uuid
+  name                String
+  nameGu              String?                 @map("name_gu")
+  role                OwnerRole
   /// Profit-sharing ratio in percent, as written in the deed. Null = not recorded (never derived from other fields).
-  profitSharePct Decimal?  @map("profit_share_pct") @db.Decimal(7, 4)
+  profitSharePct      Decimal?                @map("profit_share_pct") @db.Decimal(7, 4)
   /// The following are independent configuration fields (docs/stakeholder-model.md). None is derived from another.
-  ownershipPct      Decimal? @map("ownership_pct") @db.Decimal(7, 4)
-  lossSharePct      Decimal? @map("loss_share_pct") @db.Decimal(7, 4)
+  ownershipPct        Decimal?                @map("ownership_pct") @db.Decimal(7, 4)
+  lossSharePct        Decimal?                @map("loss_share_pct") @db.Decimal(7, 4)
   /// Agreed capital contribution (a commitment, not a balance — balances come only from the ledger).
-  agreedCapital     Decimal? @map("agreed_capital") @db.Decimal(18, 2)
-  managementAuthority AuthorityLevel @default(NONE) @map("management_authority")
-  financialAuthority  AuthorityLevel @default(NONE) @map("financial_authority")
-  phone          String?
-  email          String?
-  address        String?
-  effectiveFrom  DateTime? @map("effective_from") @db.Date
-  effectiveTo    DateTime? @map("effective_to") @db.Date
-  recordStatus   StakeholderRecordStatus @default(DRAFT) @map("record_status")
-  notes          String?
+  agreedCapital       Decimal?                @map("agreed_capital") @db.Decimal(18, 2)
+  managementAuthority AuthorityLevel          @default(NONE) @map("management_authority")
+  financialAuthority  AuthorityLevel          @default(NONE) @map("financial_authority")
+  phone               String?
+  email               String?
+  address             String?
+  effectiveFrom       DateTime?               @map("effective_from") @db.Date
+  effectiveTo         DateTime?               @map("effective_to") @db.Date
+  recordStatus        StakeholderRecordStatus @default(DRAFT) @map("record_status")
+  notes               String?
   /// Optional link to an application user of the same organization.
-  linkedUserId   String?   @map("linked_user_id") @db.Uuid
-  isActive       Boolean   @default(true) @map("is_active")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  linkedUserId        String?                 @map("linked_user_id") @db.Uuid
+  isActive            Boolean                 @default(true) @map("is_active")
+  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   linkedUser   Membership?  @relation(fields: [organizationId, linkedUserId], references: [organizationId, userId], onDelete: Restrict)
@@ -831,37 +1029,37 @@ enum ImportRowStatus {
 }
 
 model ImportBatch {
-  id             String       @id @default(uuid(7)) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
   kind           ImportKind
-  status         ImportStatus @default(STAGED)
-  sourceId       String?      @map("source_id") @db.Uuid
+  status         ImportStatus     @default(STAGED)
+  sourceId       String?          @map("source_id") @db.Uuid
   extraction     ExtractionMethod @default(FILE_PARSE)
   /// Human review of extracted/transcribed rows (required before approval for AI or transcribed data).
-  reviewedById   String?      @map("reviewed_by_id") @db.Uuid
-  reviewedAt     DateTime?    @map("reviewed_at") @db.Timestamptz(3)
-  archiveReason  String?      @map("archive_reason")
-  fileName       String       @map("file_name")
-  fileSha256     String       @map("file_sha256")
-  attachmentId   String?      @map("attachment_id") @db.Uuid
+  reviewedById   String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  archiveReason  String?          @map("archive_reason")
+  fileName       String           @map("file_name")
+  fileSha256     String           @map("file_sha256")
+  attachmentId   String?          @map("attachment_id") @db.Uuid
   /// Source column → field mapping chosen by the user.
   mapping        Json
   /// Cutover / as-of date for opening balances.
-  asOfDate       DateTime?    @map("as_of_date") @db.Date
-  rowCount       Int          @default(0) @map("row_count")
-  errorCount     Int          @default(0) @map("error_count")
-  duplicateCount Int          @default(0) @map("duplicate_count")
+  asOfDate       DateTime?        @map("as_of_date") @db.Date
+  rowCount       Int              @default(0) @map("row_count")
+  errorCount     Int              @default(0) @map("error_count")
+  duplicateCount Int              @default(0) @map("duplicate_count")
   /// Reconciliation summary from the last validation / dry run.
   summary        Json?
-  createdById    String       @map("created_by_id") @db.Uuid
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  approvedById   String?      @map("approved_by_id") @db.Uuid
-  approvedAt     DateTime?    @map("approved_at") @db.Timestamptz(3)
-  committedById  String?      @map("committed_by_id") @db.Uuid
-  committedAt    DateTime?    @map("committed_at") @db.Timestamptz(3)
-  voucherId      String?      @map("voucher_id") @db.Uuid
+  createdById    String           @map("created_by_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  approvedById   String?          @map("approved_by_id") @db.Uuid
+  approvedAt     DateTime?        @map("approved_at") @db.Timestamptz(3)
+  committedById  String?          @map("committed_by_id") @db.Uuid
+  committedAt    DateTime?        @map("committed_at") @db.Timestamptz(3)
+  voucherId      String?          @map("voucher_id") @db.Uuid
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   source       ImportSource? @relation(fields: [organizationId, sourceId], references: [organizationId, id], onDelete: Restrict)
   rows         ImportRow[]
 

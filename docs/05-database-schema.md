@@ -14,6 +14,13 @@ Conventions
 
 Version 2 (2026-12-08). This is the target schema; it will be introduced incrementally per phase (doc 13).
 
+> **Implemented in Phase 2 PR 1 (2026-12-10, migration `20261210120000_phase2_parties_sites`) — this replaces the sketch below where they differ:**
+> - `party`: per-organization `code` (P-0001…), `name_key` for the duplicate check, `kinds PartyKind[]` (screens offer CLIENT/SUPPLIER/CONTRACTOR/OTHER), contact and address columns, `gstin` (unique per organization when present; recorded only), `pan_enc`/`pan_masked` and `bank_enc`/`bank_masked` (AES-256-GCM, app-level). **No `openingBalance` column** — opening balances go only through the import staging (gate G6). No `deletedAt`: a guard trigger refuses deletes; parties are made inactive.
+> - `site` (extended): `name_gu`, `client_party_id` (FK to party), `project_type`, `contract_type` (enums), `contract_amount` (record only, nullable), contract/start/expected/actual dates, `retention_pct` (record only), address columns, `latitude`/`longitude`, site contact, `supervisor_membership_id` (one supervisor; other staff via `membership_site`), `progress_pct` (copy of the newest reading), `version`. No `estimatedBudget` (budgets are `site_budget_line`, PR 2). A guard trigger refuses deletes and the status `CLOSED` (financial closure, Phase 7).
+> - `site_milestone` (title en/gu, planned/done date, status, order), `site_progress` (append-only readings), `site_change_order` (number, description, signed amount, status; record only), `site_status_change` (append-only from/to/reason). Site photos/documents are `attachment` rows with `owner_type='site'` and purpose `site-photo` / `site-document` (no separate `site_document` table).
+> - All new tables: RLS `tenant_isolation`; history tables append-only (UPDATE/DELETE revoked + trigger).
+> - `RojmelEntry` is **not** a table: the Rojmel is the voucher (ADR-0033); `voucher` gains category/party/payment-mode columns in PR 2/4.
+
 ```prisma
 // ───────────── CORE / SECURITY ─────────────
 enum LegalStructure { PROPRIETORSHIP PARTNERSHIP LLP PRIVATE_LIMITED }

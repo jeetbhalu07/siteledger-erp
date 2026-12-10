@@ -34,5 +34,10 @@
 | [0030](0030-stakeholder-model.md) | Stakeholder model: drafts, independent ownership fields, ledger-only balances | Accepted |
 | [0031](0031-migration-staging-and-provenance.md) | Source-independent migration staging with provenance | Accepted |
 | [0032](0032-phase-1-accounting-screens.md) | Phase 1 accounting screens: plain-words UI, duplicate-submit keys, audited exports, upload route | Accepted |
+| [0033](0033-rojmel-entry-is-the-voucher.md) | A Rojmel entry is the voucher (no second transaction table) | Accepted |
+| [0034](0034-categories-map-to-roles-and-cost-heads.md) | Categories map to account roles and cost heads, never to account codes | Accepted |
+| [0035](0035-offline-quick-entry-queue.md) | Offline quick-entry queue | Accepted |
+| [0036](0036-report-rendering-pdf-excel.md) | Report rendering: print layout for PDF, minimal XLSX writer | Accepted |
+| [0037](0037-supervisor-cash-imprest.md) | Supervisor cash (imprest) | Accepted |
 
 New ADRs: copy the format, next number, add to this table. Superseded ADRs keep their file with status `Superseded by ADR-xxxx`.

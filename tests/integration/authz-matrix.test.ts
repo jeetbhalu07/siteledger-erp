@@ -19,6 +19,8 @@ const { verifyAuditChainAction } = await import("@/features/audit/actions");
 const { setUiModeAction, switchOrganizationAction } = await import("@/features/account/actions");
 const biz = await import("@/features/business/actions");
 const acc = await import("@/features/accounting/actions");
+const par = await import("@/features/parties/actions");
+const sit = await import("@/features/sites/actions");
 const { addMember, contextFor, createOrg, ownerDb } = await import("../support/fixtures");
 
 const ROLES = ["super_admin", "owner", "accountant", "site_supervisor", "data_entry", "read_only"] as const;
@@ -71,6 +73,19 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean
   { name: "record batch", allowed: ["super_admin", "owner"], call: () => acc.commitImportAction({ id: randomUUID() }) },
   { name: "cancel batch", allowed: ["super_admin", "owner", "accountant"], call: () => acc.cancelImportAction({ id: randomUUID() }) },
   { name: "archive batch", allowed: ["super_admin", "owner", "accountant"], call: () => acc.archiveImportAction({ id: randomUUID(), reason: "Matrix check" }) },
+  // Phase 2 parties and sites. Random ids: allowed roles reach the handler and get NOT_FOUND / VALIDATION.
+  { name: "add party", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => par.createPartyAction({ name: "Matrix Party", kinds: ["OTHER"] }) },
+  { name: "change party", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => par.updatePartyAction({ id: randomUUID(), version: 1, data: { name: "Matrix Party", kinds: ["OTHER"] } }) },
+  { name: "party on/off", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => par.setPartyActiveAction({ id: randomUUID(), active: false }) },
+  { name: "add site", allowed: ["super_admin", "owner"], call: () => sit.createSiteAction({ code: `M-${randomUUID().slice(0, 8)}`, name: "Matrix site" }) },
+  { name: "change site", allowed: ["super_admin", "owner"], call: () => sit.updateSiteAction({ id: randomUUID(), version: 1, data: { code: "M-1", name: "Matrix site" } }) },
+  { name: "site status", allowed: ["super_admin", "owner"], call: () => sit.changeSiteStatusAction({ id: randomUUID(), version: 1, to: "ACTIVE" }) },
+  { name: "site progress", allowed: ["super_admin", "owner", "site_supervisor"], call: () => sit.recordProgressAction({ siteId: randomUUID(), asOf: "2026-04-01", progressPct: "10" }) },
+  { name: "site milestone", allowed: ["super_admin", "owner", "site_supervisor"], call: () => sit.saveMilestoneAction({ siteId: randomUUID(), title: "Matrix milestone" }) },
+  { name: "change order", allowed: ["super_admin", "owner"], call: () => sit.addChangeOrderAction({ siteId: randomUUID(), number: "CO-1", description: "Matrix work", amount: "10" }) },
+  { name: "decide change order", allowed: ["super_admin", "owner"], call: () => sit.decideChangeOrderAction({ id: randomUUID(), status: "REJECTED", decidedOn: "2026-04-01" }) },
+  { name: "add site photo", allowed: ["super_admin", "owner", "site_supervisor"], call: () => sit.linkSiteFileAction({ siteId: randomUUID(), attachmentId: randomUUID(), kind: "PHOTO" }) },
+  { name: "remove site file", allowed: ["super_admin", "owner"], call: () => sit.archiveSiteFileAction({ siteId: randomUUID(), attachmentId: randomUUID(), reason: "Matrix check" }) },
 ];
 
 let orgId: string;

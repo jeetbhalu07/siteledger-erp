@@ -1,6 +1,6 @@
 # Project Progress Tracker
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## Overall status
 | Phase | Name | Status | Blocked by | Branch | Sign-off |
@@ -8,7 +8,7 @@ Last updated: 2026-12-09
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
 | 0 | Foundation | ✅ Technically complete — merged into `main` (PR #1, `89e6dc8`), CI green on `main` | — | phase-0/foundation (merged) | ⏳ Owner acceptance pending manual review |
 | 1 | Configuration & ledger core | ✅ Technically complete 2026-12-09 (independent work) — real activation blocked by gates G1/G3/G4/G6 (`docs/PHASE-1-COMPLETION-REPORT.md`) | C-1, C-3, C-4, C-6 (activation only) | phase-1/accounting-engine — merged into `main` (PR #3, `b84d493`, owner-approved merge) | ⏳ Owner review; CA review of templates |
-| 2 | Sites, quick entry & Rojmel | ⏸ Plan ready (`docs/phase-2-plan.md`); start awaits owner approval | C-7 (staging only); real use also needs G1/G4 + activation | — | — |
+| 2 | Sites, quick entry & Rojmel | 🔄 In progress — start approved by the owner 2026-12-10 (plan PR #4 merged, `eff23ad`); PR 1 (parties and sites) open | C-7 (staging only); real use also needs G1/G4 + activation | phase-2/parties-sites | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
 | 4 | Labour | ⏸ | C-5 | — | — |
 | 5 | Vendors, contractors & materials | ⏸ | — | — | — |
@@ -88,3 +88,23 @@ Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [ ] **Owner acceptance** of Phase 1 after manual review — pending (nothing recorded)
 - [ ] CA review of chart templates — pending
 - [ ] Quick-entry 10–15 s target measured with a real user — pending (system time 0.66–0.84 s measured)
+
+## Phase 2 — Sites, quick entry & Rojmel
+Plan: `docs/phase-2-plan.md` · ADRs 0033–0037 · Staging proposal (C-7): `docs/staging-proposal.md`
+- [x] P2-M1 ADRs 0033–0037, doc reconciliation (doc 05 Party/Site; doc 11 matrix), staging proposal
+- [x] P2-M2 Parties — `/parties` (list, search, filters; add/change with duplicate warning; several types per party; PAN and bank details encrypted, masked for viewers; GSTIN unique, nothing about GST assumed; inactive instead of delete; no opening balance)
+- [x] P2-M3 Sites — `/sites` (site-scoped list, search, status filter; full site record; status lifecycle with history and reasons; CLOSED unreachable; milestones; progress history; change orders as records; photos and documents with site-scoped access; code locked once used)
+- [ ] P2-M4 Cost heads, categories, budgets (PR 2)
+- [ ] P2-M5 Quick entry v2 (PR 2)
+- [ ] P2-M6 Attachments for entries, compression (PR 3)
+- [ ] P2-M7 Approvals and recurring drafts (PR 3)
+- [ ] P2-M8 Rojmel day view and day close (PR 4)
+- [ ] P2-M9 Supervisor cash (PR 4)
+- [ ] P2-M10 Offline drafts (PR 5)
+- [ ] P2-M11 Site overview v1 and dashboard (PR 6)
+- [ ] P2-M12 Reports (PR 6)
+- [~] P2-M13 Permissions — PR 1 actions in the matrix (12 actions × 6 roles); continues per PR
+- [~] P2-M14 UI/UX — PR 1 screens at 360/768/1280, en/gu, light/dark (`docs/screenshots/phase-2/`); Gujarati proofread and moderated timing pending
+- [ ] P2-M15 Staging — ⛔ blocked by C-7 (proposal ready)
+- [ ] P2-M16 Test report, completion report
+

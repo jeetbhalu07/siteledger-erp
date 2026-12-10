@@ -4,6 +4,29 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-10 — Session 10: Phase 2 started — PR 1 parties and sites
+
+**Done**
+- The owner authorized Phase 2 in writing (master development authorization). PR #4 (plan, docs only) was verified (5 docs files, CLEAN, 6/6 green, head `04dbd0e`) and merged with a merge commit **`eff23ad`**. `main` CI [run 48493404243](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48493404243) green (secrets-scan, verify, images).
+- P2-M1: ADRs 0033–0037 accepted; `docs/staging-proposal.md` (C-7 proposal only — nothing provisioned or bought); doc 05 and doc 11 reconciled; plan §9 lists discrepancies D1–D7.
+- P2-M2 parties and P2-M3 sites on branch `phase-2/parties-sites`:
+  - migration `20261210120000_phase2_parties_sites` (party; site extended; site_milestone, site_progress, site_change_order, site_status_change; RLS; guard triggers; CHECKs; permissions for existing roles);
+  - permissions `site.read/create/manage/progress`, `party.read/manage`;
+  - services `src/modules/parties`, `src/modules/sites`; actions/queries in `src/features/{parties,sites}`;
+  - pages `/parties`, `/parties/new`, `/parties/[id]`, `/sites`, `/sites/new`, `/sites/[id]`, `/sites/[id]/edit`; menu items Sites and Parties;
+  - site files reuse the encrypted upload route (purposes `site-photo`, `site-document`, site-scoped reads).
+- Tests: unit 61 (+10), integration 471 (+19 phase-2 suite, +72 matrix rows), E2E 25 (+5 `phase2-sites.spec.ts`). Screenshots `docs/screenshots/phase-2/`. Dev DB migrated; `verify:db` passes (12/12 migrations, RLS 31 tables).
+
+**Status**
+- No financial behaviour changed: parties and sites create no ledger entries; contract amounts are records.
+- Real contractor organization still inactive (gates G1–G6 closed). N9 open.
+
+**Next steps**
+1. Owner: review PR 1 (parties and sites) and approve its merge (not merged).
+2. Continue PR 2 (cost heads, categories, budgets, quick entry v2) on a branch based on `phase-2/parties-sites` (documented dependent branch).
+
+---
+
 ## 2026-12-10 — Session 9: Phase 1 merged into `main`; Phase 2 plan (not started)
 
 **Done**

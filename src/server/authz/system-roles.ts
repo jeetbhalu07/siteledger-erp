@@ -28,9 +28,9 @@ export const SYSTEM_ROLES: readonly SystemRoleTemplate[] = [
   },
   {
     key: "accountant", name: "Accountant", nameGu: "એકાઉન્ટન્ટ", requiresMfa: true, allSites: true,
-    permissions: ["users.read", "roles.read", "audit.read", "files.upload", "files.read", "ui.advanced", ...ACCOUNTANT_LEDGER],
+    permissions: ["users.read", "roles.read", "audit.read", "files.upload", "files.read", "ui.advanced", ...ACCOUNTANT_LEDGER, "site.read", "party.read", "party.manage"],
   },
-  { key: "site_supervisor", name: "Site Supervisor", nameGu: "સાઇટ સુપરવાઇઝર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read"] },
-  { key: "data_entry", name: "Data Entry Operator", nameGu: "ડેટા એન્ટ્રી ઓપરેટર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read", "voucher.read", "voucher.create"] },
-  { key: "read_only", name: "Read-only User", nameGu: "ફક્ત જોવા માટે", requiresMfa: false, allSites: false, permissions: ["files.read"] },
+  { key: "site_supervisor", name: "Site Supervisor", nameGu: "સાઇટ સુપરવાઇઝર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read", "site.read", "site.progress", "party.read"] },
+  { key: "data_entry", name: "Data Entry Operator", nameGu: "ડેટા એન્ટ્રી ઓપરેટર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read", "voucher.read", "voucher.create", "site.read", "party.read", "party.manage"] },
+  { key: "read_only", name: "Read-only User", nameGu: "ફક્ત જોવા માટે", requiresMfa: false, allSites: false, permissions: ["files.read", "site.read", "party.read"] },
 ];

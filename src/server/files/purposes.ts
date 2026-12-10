@@ -12,7 +12,28 @@ export const FILE_PURPOSES = {
     types: ["image/png", "image/jpeg", "image/webp"],
     maxBytes: 2 * 1024 * 1024,
   },
-} as const satisfies Record<string, { upload: Permission; read: Permission | null; types: readonly SniffedType[]; maxBytes: number }>;
+  /** Site photos (Phase 2). Readable only by people with access to the site the photo is linked to. */
+  "site-photo": {
+    upload: "site.progress",
+    read: "site.read",
+    scope: "site",
+    types: ["image/png", "image/jpeg", "image/webp"],
+    maxBytes: 8 * 1024 * 1024,
+  },
+  /** Site documents: drawings, contract copies, permits (Phase 2). Same site scope. */
+  "site-document": {
+    upload: "site.manage",
+    read: "site.read",
+    scope: "site",
+    types: ["image/png", "image/jpeg", "image/webp", "application/pdf"],
+    maxBytes: 10 * 1024 * 1024,
+  },
+} as const satisfies Record<string, { upload: Permission; read: Permission | null; scope?: "site"; types: readonly SniffedType[]; maxBytes: number }>;
+
+/** Whether files of this purpose are limited to the site they are linked to. */
+export function isSiteScoped(purpose: FilePurpose): boolean {
+  return (FILE_PURPOSES[purpose] as { scope?: string }).scope === "site";
+}
 
 export type FilePurpose = keyof typeof FILE_PURPOSES;
 

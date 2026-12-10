@@ -3,13 +3,13 @@ import type { Permission } from "@/server/authz/permissions";
 /** Single source for sidebar, command palette, settings index and breadcrumbs. */
 export type NavIcon =
   | "home" | "building" | "briefcase" | "users" | "shield" | "scroll" | "activity" | "settings" | "lock"
-  | "receipt" | "wallet" | "list" | "chart" | "calendar" | "upload";
+  | "receipt" | "wallet" | "list" | "chart" | "calendar" | "upload" | "hardhat" | "contact";
 
 export type NavItem = {
   href: string;
   label:
     | "home" | "business" | "organization" | "users" | "roles" | "auditLog" | "system" | "settings" | "security"
-    | "entries" | "money" | "accounts" | "reports" | "periods" | "imports";
+    | "entries" | "money" | "accounts" | "reports" | "periods" | "imports" | "sites" | "parties";
   icon: NavIcon;
   permission?: Permission;
   advancedOnly?: boolean;
@@ -18,7 +18,9 @@ export type NavItem = {
 
 export const MAIN_NAV: NavItem[] = [
   { href: "/", label: "home", icon: "home" },
+  { href: "/sites", label: "sites", icon: "hardhat", permission: "site.read" },
   { href: "/entries", label: "entries", icon: "receipt", permission: "voucher.read" },
+  { href: "/parties", label: "parties", icon: "contact", permission: "party.read" },
   { href: "/money", label: "money", icon: "wallet", permission: "reports.finance.read" },
   { href: "/reports", label: "reports", icon: "chart", permission: "reports.finance.read" },
   { href: "/accounts", label: "accounts", icon: "list", permission: "coa.read" },
@@ -58,4 +60,6 @@ export const SEGMENT_LABELS: Record<string, NavItem["label"] | "account"> = {
   reports: "reports",
   periods: "periods",
   imports: "imports",
+  sites: "sites",
+  parties: "parties",
 };
