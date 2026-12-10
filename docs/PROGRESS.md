@@ -8,7 +8,7 @@ Last updated: 2026-12-10
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
 | 0 | Foundation | ✅ Technically complete — merged into `main` (PR #1, `89e6dc8`), CI green on `main` | — | phase-0/foundation (merged) | ⏳ Owner acceptance pending manual review |
 | 1 | Configuration & ledger core | ✅ Technically complete 2026-12-09 (independent work) — real activation blocked by gates G1/G3/G4/G6 (`docs/PHASE-1-COMPLETION-REPORT.md`) | C-1, C-3, C-4, C-6 (activation only) | phase-1/accounting-engine — merged into `main` (PR #3, `b84d493`, owner-approved merge) | ⏳ Owner review; CA review of templates |
-| 2 | Sites, quick entry & Rojmel | 🔄 In progress — PR 1 merged via PR #5 (`e0f3109`); PR 2 (categories, budgets, quick entry v2) merged via PR #6 (`792506a`, 2026-12-10, owner approval in writing); FU-1 open as PR #7 | C-7 (staging only); real use also needs G1/G4 + activation | phase-2/parties-sites | — |
+| 2 | Sites, quick entry & Rojmel | 🔄 In progress — PR 1 merged via PR #5 (`e0f3109`); PR 2 (categories, budgets, quick entry v2) merged via PR #6 (`792506a`, 2026-12-10, owner approval in writing; main CI run 48526387099 green); FU-1 open as PR #7 | C-7 (staging only); real use also needs G1/G4 + activation | phase-2/parties-sites | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
 | 4 | Labour | ⏸ | C-5 | — | — |
 | 5 | Vendors, contractors & materials | ⏸ | — | — | — |
