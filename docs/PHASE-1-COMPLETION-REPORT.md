@@ -271,7 +271,9 @@ The repository is the project memory; nothing depends on claude-mem.
   4. CI must be green on the PR's last commit.
   5. The owner approves in writing and merges.
   - If PR #2 is squashed or changed instead, rebase this branch onto the new `main` (no force-push to shared branches without approval) and re-run CI.
-- Nothing has been merged, deployed or opened. Phase 0 owner acceptance is **not** recorded.
+- Integration status (update): PR #2 was merged with a merge commit, `0239a1b`, on the owner's written approval; `main` CI is green (run 48351941218).
+- The Phase 1 PR is open as [#3](https://github.com/jeetbhalu07/siteledger-erp/pull/3), CI green, and **not merged**: it awaits the owner's written approval. Nothing is deployed.
+- Phase 0 and Phase 1 owner acceptance are **not** recorded.
 
 ## 12. Limitations and Phase 2 readiness
 Known bugs: none open. The two found in the final review are fixed (§7).

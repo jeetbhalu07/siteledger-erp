@@ -41,11 +41,15 @@ Update this at the end of every session. Newest entry on top.
 - Gates G1/G2/G3/G4/G6 are closed. The contractor's organization stays undecided and must not be activated.
 - Templates are not CA-reviewed.
 - Not done: a manual accessibility pass, and an owner usability check of the quick-entry time.
-- PR #2 is still open. The Phase 1 PR has not been opened, and Phase 0 owner acceptance is not recorded.
+- Integration (2026-12-09, owner's written approval for PR #2 only):
+  - PR #2 was merged into `main` with a merge commit, `0239a1b`; `main` CI run 48351941218 is green.
+  - The Phase 1 PR is open: https://github.com/jeetbhalu07/siteledger-erp/pull/3, CI green (run 48354276287 on `667a7d9`).
+  - The owner has **not yet** approved merging PR #3 ("Not yet", 2026-12-10).
+- Phase 0 and Phase 1 owner acceptance are not recorded.
 
 **Next steps**
 1. Owner: review the screens on the demo (<http://localhost:3000>, `docs/runbooks/demo-review.md`) and the screenshots; time a few quick entries; proofread Gujarati; answer Q1–Q10 (`docs/phase-1-questionnaire-gu.md`).
-2. After PR #2 is approved and merged with a merge commit (not squash), open the Phase 1 PR from `phase-1/accounting-engine` into `main`, check the diff is Phase 1 only, CI green, owner approval (integration plan: completion report §11).
+2. PR #3 (Phase 1 → `main`): keep CI green. Merge only after the owner's written approval.
 3. Phase 2 (sites, quick entry, Rojmel) only after Phase 1 approval.
 
 ---
