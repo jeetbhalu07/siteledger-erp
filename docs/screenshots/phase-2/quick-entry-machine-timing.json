@@ -1,0 +1,5 @@
+{
+  "note": "Machine time for a scripted quick entry in a 360 px browser (fill amount, tap category, save draft, until the saved message). Not the human 10–15 s target, which is unverified.",
+  "viewport": "360x780",
+  "machineMs": 168
+}

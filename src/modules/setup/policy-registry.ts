@@ -60,6 +60,12 @@ export const POLICIES = {
     class: "OPERATIONAL", lockOnActivation: false, suggestion: { required: false },
     schema: z.object({ required: z.boolean() }),
   },
+  /** Budget warning levels (% of the approved budget spent). 80/100 are offered as a suggestion only; until the owner sets them, no warnings are shown. */
+  "budget.warningThresholds": {
+    class: "OWNER_DECISION", lockOnActivation: false, suggestion: { warnPct: 80, overPct: 100 },
+    schema: z.object({ warnPct: z.number().int().min(1).max(1000), overPct: z.number().int().min(1).max(1000) })
+      .refine((v) => v.warnPct <= v.overPct, { message: "budget_threshold_order" }),
+  },
   "accounting.activation": {
     class: "OWNER_DECISION", lockOnActivation: true, suggestion: undefined,
     schema: z.object({ activatedOn: ymd, checklist: z.array(z.string()) }),

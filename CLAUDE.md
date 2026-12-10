@@ -34,6 +34,7 @@ Project: **SiteLedger ERP** (working name). A construction site management, Rojm
 - Every server action uses `defineAction` (session → Zod → `authorize` with site scope → transaction → audit).
 - Every query on site data uses `scopedWhere(ctx)`.
 - Shared Zod schemas for client and server; the server always re-validates.
+- **One test suite at a time on `siteledger_test`.** The integration and E2E suites each rebuild the test database. Each holds a PostgreSQL advisory lock on `siteledger_test` for its whole run (`tests/support/test-db-lock.ts`); a second suite fails at once ("siteledger_test is in use by …"), and `scripts/db/reset-test-db.sh` holds the same lock for its whole reset (refusing while a suite holds it). Run `test:integration`, `test:e2e` and `db:test:reset` one after another, never in parallel; never remove or bypass this lock.
 - Tests are required for each change: unit for calculations, integration (real Postgres) for services and postings, the authz matrix for new actions, and E2E for new journeys.
 
 ### UX

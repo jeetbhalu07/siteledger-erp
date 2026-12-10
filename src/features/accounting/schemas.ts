@@ -20,6 +20,15 @@ export const entrySaveSchema = z.object({
   finish: z.boolean(),
 });
 
+/** Quick entry v2: daily money entries only; a possible duplicate is shown to the user unless they confirm it. */
+export const quickEntrySchema = z.object({
+  intent: z.enum(["MONEY_IN", "MONEY_OUT", "TRANSFER"]),
+  payload: z.record(z.string(), z.unknown()),
+  clientKey: z.uuid(),
+  finish: z.boolean(),
+  confirmDuplicate: z.boolean(),
+});
+
 export const entryUpdateSchema = z.object({
   id: z.uuid(),
   version: z.number().int().min(1),

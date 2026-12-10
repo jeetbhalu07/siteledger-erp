@@ -9,10 +9,14 @@ import { checkLines } from "@/modules/ledger/validation";
 import { isMoneyGroup, isOwnerFundingGroup } from "@/modules/coa/groups";
 import { ownerRole, resolveRole } from "@/modules/coa/service";
 import { assertAccountingActive, auditBase, getPolicy, getProfile, getSetupStatus } from "@/modules/setup/service";
-import { INTENTS, intentPayloads, isIntentKey, type IntentKey } from "./intents";
+import { categoryForEntry } from "@/modules/categories/service";
+import { INTENTS, intentPayloads, isIntentKey, type IntentKey, type PaymentMode } from "./intents";
 
 type Line = { accountId: string; debit: string; credit: string; siteId: string | null; narration: string | null };
-type Built = { lines: Line[]; header: { voucherDate: string; narration: string | null; counterparty: string | null; referenceNo: string | null } };
+type Meta = { categoryId: string | null; partyId: string | null; paymentMode: PaymentMode | null; siteId: string | null; repeatOfId: string | null };
+type Built = { lines: Line[]; header: { voucherDate: string; narration: string | null; counterparty: string | null; referenceNo: string | null }; meta: Meta };
+/** Who is entering: site-limited users cannot use restricted (office) categories. */
+export type EntryOpts = { allSites: boolean };
 
 async function account(tx: Tx, orgId: string, id: string) {
   const a = await tx.account.findFirst({ where: { id, organizationId: orgId, status: "ACTIVE", isGroup: false, book: { kind: "BUSINESS" } } });
@@ -28,7 +32,7 @@ async function ownerAccount(tx: Tx, orgId: string, ownerId: string, kind: "CAPIT
 }
 
 /** Turns an intent payload into balanced lines. Validates which accounts each intent may use. */
-export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw: unknown): Promise<Built> {
+export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw: unknown, opts: EntryOpts = { allSites: true }): Promise<Built> {
   const parsed = intentPayloads[intent].safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
@@ -39,6 +43,12 @@ export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw:
   const header = { voucherDate: p.voucherDate, narration: (p.narration as string | null) ?? null, counterparty: (p.counterparty as string | null) ?? null, referenceNo: (p.referenceNo as string | null) ?? null };
   const amt = typeof p.amount === "string" ? moneyString(p.amount) : "0.00";
   const site = (p.siteId as string | null | undefined) ?? null;
+  const meta: Meta = { categoryId: null, partyId: null, paymentMode: null, siteId: site, repeatOfId: (p.repeatOfId as string | null | undefined) ?? null };
+  if (meta.repeatOfId) {
+    const src = await tx.voucher.findFirst({ where: { id: meta.repeatOfId, organizationId: orgId }, select: { intent: true, status: true } });
+    // Only an entry that was finished can be repeated; the repeat is a new draft (no status or approval is copied).
+    if (!src || src.intent !== intent || src.status === "DRAFT" || src.status === "CANCELLED") throw new AppError("VALIDATION", "voucher_repeat_unusable");
+  }
   const L = (accountId: string, side: "dr" | "cr", siteId: string | null = null): Line =>
     ({ accountId, debit: side === "dr" ? amt : "0.00", credit: side === "cr" ? amt : "0.00", siteId, narration: null });
 
@@ -46,26 +56,46 @@ export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw:
     case "MONEY_IN":
     case "MONEY_OUT": {
       const m = await account(tx, orgId, p.moneyAccountId as string);
-      const o = await account(tx, orgId, p.otherAccountId as string);
+      let otherId = (p.otherAccountId as string | null | undefined) || null;
+      if (p.categoryId) {
+        const c = await categoryForEntry(tx, orgId, p.categoryId as string, { direction: intent === "MONEY_IN" ? "IN" : "OUT", allSites: opts.allSites });
+        if (otherId && otherId !== c.accountId) throw new AppError("VALIDATION", "category_account_mismatch", { categoryId: ["category_account_mismatch"] });
+        if (c.requiresSite && !site) throw new AppError("VALIDATION", "category_needs_site", { siteId: ["category_needs_site"] });
+        otherId = c.accountId;
+        meta.categoryId = c.id;
+      }
+      if (p.partyId) {
+        const party = await tx.party.findFirst({ where: { id: p.partyId as string, organizationId: orgId, isActive: true }, select: { id: true } });
+        if (!party) throw new AppError("VALIDATION", "party_unusable", { partyId: ["party_unusable"] });
+        meta.partyId = party.id;
+      }
+      const mode = (p.paymentMode as PaymentMode | null | undefined) ?? null;
+      if (mode) {
+        // The way the money moved must match the account it moved through (cash is cash; bank, UPI and cheque are bank).
+        const fits = mode === "OTHER" || (mode === "CASH" ? m.groupKey === "cash" : m.groupKey === "bank");
+        if (!fits) throw new AppError("VALIDATION", "payment_mode_account_mismatch", { moneyAccountId: ["payment_mode_account_mismatch"] });
+        meta.paymentMode = mode;
+      }
+      const o = await account(tx, orgId, otherId as string);
       if (!isMoneyGroup(m.groupKey)) throw new AppError("VALIDATION", "voucher_money_account_required", { moneyAccountId: ["voucher_money_account_required"] });
       if (isMoneyGroup(o.groupKey)) throw new AppError("VALIDATION", "voucher_use_transfer", { otherAccountId: ["voucher_use_transfer"] });
       if (isOwnerFundingGroup(o.groupKey)) throw new AppError("VALIDATION", "voucher_use_owner_entry", { otherAccountId: ["voucher_use_owner_entry"] });
       const siteForOther = o.accountClass === "INCOME" || o.accountClass === "EXPENSE" ? site : null;
-      return { header, lines: intent === "MONEY_IN" ? [L(m.id, "dr"), L(o.id, "cr", siteForOther)] : [L(o.id, "dr", siteForOther), L(m.id, "cr")] };
+      return { header, meta, lines: intent === "MONEY_IN" ? [L(m.id, "dr"), L(o.id, "cr", siteForOther)] : [L(o.id, "dr", siteForOther), L(m.id, "cr")] };
     }
     case "TRANSFER": {
       const from = await account(tx, orgId, p.fromAccountId as string);
       const to = await account(tx, orgId, p.toAccountId as string);
       if (!isMoneyGroup(from.groupKey) || !isMoneyGroup(to.groupKey)) throw new AppError("VALIDATION", "voucher_money_account_required");
       if (from.id === to.id) throw new AppError("VALIDATION", "voucher_same_account", { toAccountId: ["voucher_same_account"] });
-      return { header, lines: [L(to.id, "dr"), L(from.id, "cr")] };
+      return { header, meta, lines: [L(to.id, "dr"), L(from.id, "cr")] };
     }
     case "OWNER_CAPITAL_IN":
     case "OWNER_DRAWINGS": {
       const m = await account(tx, orgId, p.moneyAccountId as string);
       if (!isMoneyGroup(m.groupKey)) throw new AppError("VALIDATION", "voucher_money_account_required");
       const ownerAcc = await ownerAccount(tx, orgId, p.ownerId as string, intent === "OWNER_CAPITAL_IN" ? "CAPITAL" : "DRAWINGS");
-      return { header, lines: intent === "OWNER_CAPITAL_IN" ? [L(m.id, "dr"), L(ownerAcc, "cr")] : [L(ownerAcc, "dr"), L(m.id, "cr")] };
+      return { header, meta, lines: intent === "OWNER_CAPITAL_IN" ? [L(m.id, "dr"), L(ownerAcc, "cr")] : [L(ownerAcc, "dr"), L(m.id, "cr")] };
     }
     case "OWNER_PAID_EXPENSE": {
       const exp = await account(tx, orgId, p.expenseAccountId as string);
@@ -76,7 +106,7 @@ export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw:
       const profile = await getProfile(tx, orgId);
       if (treatment === "CAPITAL" && profile?.legalStructure === "PRIVATE_LIMITED") throw new AppError("CONFLICT", "voucher_not_for_structure");
       const credit = await ownerAccount(tx, orgId, p.ownerId as string, treatment === "PAYABLE" ? "CURRENT" : "CAPITAL");
-      return { header, lines: [L(exp.id, "dr", exp.accountClass === "EXPENSE" ? site : null), L(credit, "cr")] };
+      return { header, meta, lines: [L(exp.id, "dr", exp.accountClass === "EXPENSE" ? site : null), L(credit, "cr")] };
     }
     case "OWNER_REIMBURSE": {
       const m = await account(tx, orgId, p.moneyAccountId as string);
@@ -84,14 +114,14 @@ export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw:
       const treatment = await getPolicy(tx, orgId, "owner.paidExpenseTreatment", p.voucherDate);
       if (treatment !== "PAYABLE") throw new AppError("CONFLICT", "voucher_gate_closed");
       const current = await ownerAccount(tx, orgId, p.ownerId as string, "CURRENT");
-      return { header, lines: [L(current, "dr"), L(m.id, "cr")] };
+      return { header, meta, lines: [L(current, "dr"), L(m.id, "cr")] };
     }
     case "MANUAL_JOURNAL": {
       const lines = (p.lines as { accountId: string; debit: string; credit: string; siteId?: string | null; narration?: string | null }[]).map((l) => ({
         accountId: l.accountId, debit: moneyString(l.debit), credit: moneyString(l.credit), siteId: l.siteId ?? null, narration: l.narration ?? null,
       }));
       for (const l of lines) await account(tx, orgId, l.accountId);
-      return { header, lines };
+      return { header, meta, lines };
     }
   }
 }
@@ -120,11 +150,20 @@ async function load(tx: Tx, orgId: string, id: string) {
   return v;
 }
 
+/**
+ * Two submits of the same key at the same moment (double tap, retry, offline resend) wait for each other here, so the
+ * second one finds the first one's draft instead of failing on the unique key (or warning about its own twin).
+ */
+export async function lockClientKey(tx: Tx, orgId: string, clientKey: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`voucher-key:${orgId}:${clientKey}`}, 0))`;
+}
+
 export const draftInput = z.object({ intent: z.string(), payload: z.unknown() });
 
-export async function createDraft(tx: Tx, actor: Actor, input: { intent: string; payload: unknown; clientKey?: string | null }) {
+export async function createDraft(tx: Tx, actor: Actor, input: { intent: string; payload: unknown; clientKey?: string | null; allSites?: boolean }) {
   if (!isIntentKey(input.intent)) throw new AppError("VALIDATION", "voucher_intent_unknown");
   if (input.clientKey) {
+    await lockClientKey(tx, actor.orgId, input.clientKey);
     // A repeated submit of the same form (double tap, network retry) returns the entry already created.
     const existing = await tx.voucher.findFirst({ where: { organizationId: actor.orgId, clientKey: input.clientKey } });
     if (existing) {
@@ -132,34 +171,34 @@ export async function createDraft(tx: Tx, actor: Actor, input: { intent: string;
       return existing;
     }
   }
-  const built = await buildIntent(tx, actor.orgId, input.intent, input.payload);
+  const built = await buildIntent(tx, actor.orgId, input.intent, input.payload, { allSites: input.allSites ?? true });
   const total = totalOf(built.lines);
   const book = await ensureBusinessBook(tx, actor.orgId);
   const v = await tx.voucher.create({
     data: {
       organizationId: actor.orgId, bookId: book.id, voucherType: INTENTS[input.intent].voucherType, intent: input.intent,
       voucherDate: new Date(`${built.header.voucherDate}T00:00:00.000Z`), narration: built.header.narration, counterparty: built.header.counterparty,
-      referenceNo: built.header.referenceNo, totalAmount: total, createdById: actor.userId, clientKey: input.clientKey ?? null,
+      referenceNo: built.header.referenceNo, totalAmount: total, createdById: actor.userId, clientKey: input.clientKey ?? null, ...built.meta,
       lines: { create: built.lines.map((l, i) => ({ lineNo: i + 1, ...l })) },
     },
   });
-  await recordAudit(tx, { ...auditBase(actor), action: "voucher.create", entity: "voucher", entityId: v.id, after: { intent: input.intent, total, voucherDate: built.header.voucherDate } });
+  await recordAudit(tx, { ...auditBase(actor), action: "voucher.create", entity: "voucher", entityId: v.id, after: { intent: input.intent, total, voucherDate: built.header.voucherDate, ...built.meta } });
   return v;
 }
 
-export async function updateDraft(tx: Tx, actor: Actor, input: { id: string; version: number; payload: unknown }) {
+export async function updateDraft(tx: Tx, actor: Actor, input: { id: string; version: number; payload: unknown; allSites?: boolean }) {
   const v = await load(tx, actor.orgId, input.id);
   if (v.status !== "DRAFT") throw new AppError("CONFLICT", "voucher_not_draft");
   if (v.version !== input.version) throw new AppError("CONFLICT");
   if (!isIntentKey(v.intent)) throw new AppError("VALIDATION", "voucher_intent_unknown");
-  const built = await buildIntent(tx, actor.orgId, v.intent, input.payload);
+  const built = await buildIntent(tx, actor.orgId, v.intent, input.payload, { allSites: input.allSites ?? true });
   const total = totalOf(built.lines);
   await tx.voucherLine.deleteMany({ where: { voucherId: v.id } });
   const updated = await tx.voucher.update({
     where: { id: v.id },
     data: {
       voucherDate: new Date(`${built.header.voucherDate}T00:00:00.000Z`), narration: built.header.narration, counterparty: built.header.counterparty,
-      referenceNo: built.header.referenceNo, totalAmount: total, version: { increment: 1 },
+      referenceNo: built.header.referenceNo, totalAmount: total, version: { increment: 1 }, ...built.meta,
       lines: { create: built.lines.map((l, i) => ({ lineNo: i + 1, ...l })) },
     },
   });
@@ -215,6 +254,13 @@ export async function postVoucher(tx: Tx, actor: Actor, id: string, opts: { open
     // Opening balances are posted only by the import commit (gate G6), never as a free-form voucher.
     throw new AppError("VALIDATION", "voucher_intent_unknown");
   }
+  if (v.categoryId) {
+    // Only an approved category mapping reaches the books, and only with the account it was approved with.
+    const c = await tx.entryCategory.findFirst({ where: { id: v.categoryId, organizationId: actor.orgId } });
+    if (!c || c.status !== "APPROVED") throw new AppError("CONFLICT", "category_not_approved");
+    if (!c.isActive) throw new AppError("CONFLICT", "category_inactive");
+    if (!v.lines.some((l) => l.accountId === c.accountId)) throw new AppError("CONFLICT", "category_account_mismatch");
+  }
   const needsApproval = await approvalRequired(tx, actor.orgId);
   if (needsApproval && v.status !== "APPROVED") throw new AppError("CONFLICT", "voucher_needs_approval");
   if (!needsApproval && !["DRAFT", "APPROVED"].includes(v.status)) throw new AppError("CONFLICT", "voucher_not_draft");
@@ -249,18 +295,44 @@ export async function deleteDraft(tx: Tx, actor: Actor, id: string) {
 }
 
 /** Loads a voucher's draft payload back into the intent's form shape (for editing a draft). */
-export function payloadFromVoucher(v: { intent: string; voucherDate: Date; narration: string | null; counterparty: string | null; referenceNo: string | null; totalAmount: { toString(): string }; lines: { accountId: string; debit: { toString(): string }; credit: { toString(): string }; siteId: string | null; narration: string | null }[] }) {
+export function payloadFromVoucher(v: { intent: string; voucherDate: Date; narration: string | null; counterparty: string | null; referenceNo: string | null; totalAmount: { toString(): string };
+  categoryId?: string | null; partyId?: string | null; paymentMode?: string | null; siteId?: string | null; lines: { accountId: string; debit: { toString(): string }; credit: { toString(): string }; siteId: string | null; narration: string | null }[] }) {
   const base = { voucherDate: toYmd(v.voucherDate), narration: v.narration ?? "", counterparty: v.counterparty ?? "", referenceNo: v.referenceNo ?? "", amount: moneyString(v.totalAmount) };
   const debitLine = v.lines.find((l) => moneyString(l.debit) !== "0.00");
   const creditLine = v.lines.find((l) => moneyString(l.credit) !== "0.00");
   switch (v.intent) {
-    case "MONEY_IN": return { ...base, moneyAccountId: debitLine?.accountId ?? "", otherAccountId: creditLine?.accountId ?? "", siteId: creditLine?.siteId ?? null };
-    case "MONEY_OUT": return { ...base, moneyAccountId: creditLine?.accountId ?? "", otherAccountId: debitLine?.accountId ?? "", siteId: debitLine?.siteId ?? null };
+    case "MONEY_IN": return { ...base, ...quickOf(v), moneyAccountId: debitLine?.accountId ?? "", otherAccountId: creditLine?.accountId ?? "", siteId: v.siteId ?? creditLine?.siteId ?? null };
+    case "MONEY_OUT": return { ...base, ...quickOf(v), moneyAccountId: creditLine?.accountId ?? "", otherAccountId: debitLine?.accountId ?? "", siteId: v.siteId ?? debitLine?.siteId ?? null };
     case "TRANSFER": return { ...base, fromAccountId: creditLine?.accountId ?? "", toAccountId: debitLine?.accountId ?? "" };
     case "MANUAL_JOURNAL": return { voucherDate: base.voucherDate, narration: base.narration, referenceNo: base.referenceNo,
       lines: v.lines.map((l) => ({ accountId: l.accountId, debit: moneyString(l.debit), credit: moneyString(l.credit), siteId: l.siteId, narration: l.narration ?? "" })) };
     default: return null;
   }
+}
+
+function quickOf(v: { categoryId?: string | null; partyId?: string | null; paymentMode?: string | null }) {
+  return { categoryId: v.categoryId ?? null, partyId: v.partyId ?? null, paymentMode: v.paymentMode ?? null };
+}
+
+/**
+ * Possible duplicates of a new entry (doc 15 N5): same kind, business date, amount, site, party and category (or other
+ * account), not cancelled. Comparing the business date needs no time-window constant. The user may still save it.
+ */
+export async function findPossibleDuplicates(tx: Tx, orgId: string, intent: string, payload: unknown, opts: EntryOpts) {
+  if (intent !== "MONEY_IN" && intent !== "MONEY_OUT") return [];
+  const built = await buildIntent(tx, orgId, intent, payload, opts);
+  const total = totalOf(built.lines);
+  const money = built.lines.find((l) => (intent === "MONEY_IN" ? l.debit : l.credit) !== "0.00");
+  const other = built.lines.find((l) => l !== money);
+  return tx.voucher.findMany({
+    where: {
+      organizationId: orgId, intent, voucherDate: new Date(`${built.header.voucherDate}T00:00:00.000Z`), totalAmount: total,
+      status: { not: "CANCELLED" }, siteId: built.meta.siteId, partyId: built.meta.partyId,
+      ...(built.meta.categoryId ? { categoryId: built.meta.categoryId } : { lines: { some: { accountId: other?.accountId } } }),
+    },
+    orderBy: { createdAt: "desc" }, take: 5,
+    select: { id: true, status: true, createdAt: true, totalAmount: true, narration: true },
+  });
 }
 
 /**

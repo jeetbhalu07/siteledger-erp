@@ -19,10 +19,31 @@ const base = {
   siteId: z.uuid().nullish(),
 };
 
+export const PAYMENT_MODES = ["CASH", "BANK", "UPI", "CHEQUE", "OTHER"] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+/**
+ * Quick entry v2 (ADR-0033/0034): a category instead of an account. The category decides the other account on the
+ * server; the party, payment mode and the entry it repeats are details of the source document, never of the posting.
+ */
+const quick = {
+  categoryId: z.uuid().nullish(),
+  partyId: z.uuid().nullish(),
+  paymentMode: z.enum(PAYMENT_MODES).nullish(),
+  repeatOfId: z.uuid().nullish(),
+};
+const moneyMove = z.object({ ...base, ...quick, moneyAccountId: pick(), otherAccountId: z.uuid("errors.required").or(z.literal("")).nullish() })
+  // Runs even when other fields are missing, so every missing choice comes back at once.
+  .refine((v) => !!(v?.categoryId || v?.otherAccountId), {
+    message: "errors.required",
+    path: ["otherAccountId"],
+    when: () => true,
+  });
+
 export const intentPayloads = {
-  MONEY_IN: z.object({ ...base, moneyAccountId: pick(), otherAccountId: pick() }),
-  MONEY_OUT: z.object({ ...base, moneyAccountId: pick(), otherAccountId: pick() }),
-  TRANSFER: z.object({ ...base, fromAccountId: pick(), toAccountId: pick() }),
+  MONEY_IN: moneyMove,
+  MONEY_OUT: moneyMove,
+  TRANSFER: z.object({ ...base, fromAccountId: pick(), toAccountId: pick(), repeatOfId: z.uuid().nullish() }),
   OWNER_CAPITAL_IN: z.object({ ...base, ownerId: pick(), moneyAccountId: pick() }),
   OWNER_DRAWINGS: z.object({ ...base, ownerId: pick(), moneyAccountId: pick() }),
   OWNER_PAID_EXPENSE: z.object({ ...base, ownerId: pick(), expenseAccountId: pick() }),

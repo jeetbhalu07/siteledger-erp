@@ -39,5 +39,6 @@
 | [0035](0035-offline-quick-entry-queue.md) | Offline quick-entry queue | Accepted |
 | [0036](0036-report-rendering-pdf-excel.md) | Report rendering: print layout for PDF, minimal XLSX writer | Accepted |
 | [0037](0037-supervisor-cash-imprest.md) | Supervisor cash (imprest) | Accepted |
+| [0038](0038-site-budget-revisions.md) | Site budgets: approved, frozen revisions by cost head | Accepted |
 
 New ADRs: copy the format, next number, add to this table. Superseded ADRs keep their file with status `Superseded by ADR-xxxx`.

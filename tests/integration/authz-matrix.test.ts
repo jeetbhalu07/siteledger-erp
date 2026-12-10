@@ -21,6 +21,8 @@ const biz = await import("@/features/business/actions");
 const acc = await import("@/features/accounting/actions");
 const par = await import("@/features/parties/actions");
 const sit = await import("@/features/sites/actions");
+const cat = await import("@/features/categories/actions");
+const bud = await import("@/features/budgets/actions");
 const { addMember, contextFor, createOrg, ownerDb } = await import("../support/fixtures");
 
 const ROLES = ["super_admin", "owner", "accountant", "site_supervisor", "data_entry", "read_only"] as const;
@@ -53,15 +55,15 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean
   { name: "register record source", allowed: ["super_admin", "owner", "accountant"], call: () => biz.registerSourceAction({ kind: "CSV", name: "Matrix source" }) },
   { name: "switch on accounts", allowed: ["super_admin", "owner"], call: () => biz.activateAccountingAction({}) },
   // Phase 1 accounting screens. Ids are random, so allowed roles reach the handler and get NOT_FOUND / VALIDATION.
-  { name: "save entry", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.saveEntryAction({ intent: "MONEY_IN", payload: {}, clientKey: randomUUID(), finish: false }) },
-  { name: "change draft", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.updateEntryAction({ id: randomUUID(), version: 1, payload: {}, finish: false }) },
-  { name: "send for approval", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.submitEntryAction({ id: randomUUID() }) },
+  { name: "save entry", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => acc.saveEntryAction({ intent: "MONEY_IN", payload: {}, clientKey: randomUUID(), finish: false }) },
+  { name: "change draft", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => acc.updateEntryAction({ id: randomUUID(), version: 1, payload: {}, finish: false }) },
+  { name: "send for approval", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => acc.submitEntryAction({ id: randomUUID() }) },
   { name: "approve entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.approveEntryAction({ id: randomUUID() }) },
   { name: "return entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.returnEntryAction({ id: randomUUID(), reason: "Matrix check" }) },
-  { name: "cancel entry", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.cancelEntryAction({ id: randomUUID(), reason: "Matrix check" }) },
+  { name: "cancel entry", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => acc.cancelEntryAction({ id: randomUUID(), reason: "Matrix check" }) },
   { name: "record entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.postEntryAction({ id: randomUUID() }) },
   { name: "undo entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.reverseEntryAction({ id: randomUUID(), reason: "Matrix check", reversalDate: "2026-04-01" }) },
-  { name: "delete draft", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.deleteDraftAction({ id: randomUUID() }) },
+  { name: "delete draft", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => acc.deleteDraftAction({ id: randomUUID() }) },
   { name: "save account", allowed: ["super_admin", "owner", "accountant"], call: () => acc.saveAccountAction({ id: randomUUID(), code: "M1", name: "Matrix account", nameGu: "", groupKey: "admin_overhead", parentId: "", description: "", isGroup: false }) },
   { name: "account on/off", allowed: ["super_admin", "owner", "accountant"], call: () => acc.setAccountStatusAction({ id: randomUUID(), active: false }) },
   { name: "lock month", allowed: ["super_admin", "owner", "accountant"], call: () => acc.lockPeriodAction({ periodId: randomUUID() }) },
@@ -86,6 +88,20 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean
   { name: "decide change order", allowed: ["super_admin", "owner"], call: () => sit.decideChangeOrderAction({ id: randomUUID(), status: "REJECTED", decidedOn: "2026-04-01" }) },
   { name: "add site photo", allowed: ["super_admin", "owner", "site_supervisor"], call: () => sit.linkSiteFileAction({ siteId: randomUUID(), attachmentId: randomUUID(), kind: "PHOTO" }) },
   { name: "remove site file", allowed: ["super_admin", "owner"], call: () => sit.archiveSiteFileAction({ siteId: randomUUID(), attachmentId: randomUUID(), reason: "Matrix check" }) },
+  // Phase 2 categories, budgets and quick entry. Random ids: allowed roles reach the handler and get NOT_FOUND / VALIDATION.
+  { name: "save cost head", allowed: ["super_admin", "owner", "accountant"], call: () => cat.saveCostHeadAction({ code: `M${randomUUID().slice(0, 6).toUpperCase()}`, name: "Matrix head", kind: "LABOUR" }) },
+  { name: "cost head on/off", allowed: ["super_admin", "owner", "accountant"], call: () => cat.setCostHeadActiveAction({ id: randomUUID(), active: false }) },
+  { name: "save category", allowed: ["super_admin", "owner", "accountant"], call: () => cat.saveCategoryAction({ name: "Matrix category", direction: "OUT", accountId: randomUUID(), requiresSite: false, restricted: false }) },
+  { name: "approve category", allowed: ["super_admin", "owner"], call: () => cat.approveCategoryAction({ id: randomUUID() }) },
+  { name: "category on/off", allowed: ["super_admin", "owner", "accountant"], call: () => cat.setCategoryActiveAction({ id: randomUUID(), active: false }) },
+  { name: "category order", allowed: ["super_admin", "owner", "accountant"], call: () => cat.moveCategoryAction({ id: randomUUID(), to: "up" }) },
+  { name: "starter categories", allowed: ["super_admin", "owner", "accountant"], call: () => cat.addStarterCategoriesAction({ keys: ["material"] }) },
+  { name: "quick entry", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => acc.saveQuickEntryAction({ intent: "MONEY_OUT", payload: {}, clientKey: randomUUID(), finish: false, confirmDuplicate: false }) },
+  { name: "prepare budget", allowed: ["super_admin", "owner", "accountant"], call: () => bud.saveBudgetDraftAction({ siteId: randomUUID(), effectiveFrom: "2026-04-01", lines: [{ costHeadId: randomUUID(), amount: "10" }] }) },
+  { name: "send budget", allowed: ["super_admin", "owner", "accountant"], call: () => bud.submitBudgetAction({ id: randomUUID() }) },
+  { name: "take back budget", allowed: ["super_admin", "owner", "accountant"], call: () => bud.withdrawBudgetAction({ id: randomUUID() }) },
+  { name: "decide budget", allowed: ["super_admin", "owner"], call: () => bud.decideBudgetAction({ id: randomUUID(), approve: true }) },
+  { name: "budget warning levels", allowed: ["super_admin", "owner"], call: () => bud.setBudgetThresholdsAction({ warnPct: 80, overPct: 100 }) },
 ];
 
 let orgId: string;

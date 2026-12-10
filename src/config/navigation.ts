@@ -3,17 +3,17 @@ import type { Permission } from "@/server/authz/permissions";
 /** Single source for sidebar, command palette, settings index and breadcrumbs. */
 export type NavIcon =
   | "home" | "building" | "briefcase" | "users" | "shield" | "scroll" | "activity" | "settings" | "lock"
-  | "receipt" | "wallet" | "list" | "chart" | "calendar" | "upload" | "hardhat" | "contact";
+  | "receipt" | "wallet" | "list" | "chart" | "calendar" | "upload" | "hardhat" | "contact" | "tags";
 
 export type NavItem = {
   href: string;
   label:
     | "home" | "business" | "organization" | "users" | "roles" | "auditLog" | "system" | "settings" | "security"
-    | "entries" | "money" | "accounts" | "reports" | "periods" | "imports" | "sites" | "parties";
+    | "entries" | "money" | "accounts" | "reports" | "periods" | "imports" | "sites" | "parties" | "categories";
   icon: NavIcon;
   permission?: Permission;
   advancedOnly?: boolean;
-  description?: "businessDesc" | "organizationDesc" | "usersDesc" | "rolesDesc" | "auditDesc" | "systemDesc";
+  description?: "businessDesc" | "organizationDesc" | "usersDesc" | "rolesDesc" | "auditDesc" | "systemDesc" | "categoriesDesc";
 };
 
 export const MAIN_NAV: NavItem[] = [
@@ -30,6 +30,7 @@ export const MAIN_NAV: NavItem[] = [
 
 export const SETTINGS_NAV: NavItem[] = [
   { href: "/settings/business", label: "business", icon: "briefcase", permission: "business.setup", description: "businessDesc" },
+  { href: "/settings/categories", label: "categories", icon: "tags", permission: "category.manage", description: "categoriesDesc" },
   { href: "/settings/organization", label: "organization", icon: "building", permission: "org.settings.manage", description: "organizationDesc" },
   { href: "/settings/users", label: "users", icon: "users", permission: "users.read", description: "usersDesc" },
   { href: "/settings/roles", label: "roles", icon: "shield", permission: "roles.read", description: "rolesDesc" },
@@ -46,6 +47,7 @@ export function visibleNav(items: NavItem[], perms: ReadonlySet<string>, mode: "
 /** Breadcrumb labels for known path segments (others render as "details"). */
 export const SEGMENT_LABELS: Record<string, NavItem["label"] | "account"> = {
   settings: "settings",
+  categories: "categories",
   organization: "organization",
   business: "business",
   users: "users",

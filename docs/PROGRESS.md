@@ -8,7 +8,7 @@ Last updated: 2026-12-10
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
 | 0 | Foundation | ✅ Technically complete — merged into `main` (PR #1, `89e6dc8`), CI green on `main` | — | phase-0/foundation (merged) | ⏳ Owner acceptance pending manual review |
 | 1 | Configuration & ledger core | ✅ Technically complete 2026-12-09 (independent work) — real activation blocked by gates G1/G3/G4/G6 (`docs/PHASE-1-COMPLETION-REPORT.md`) | C-1, C-3, C-4, C-6 (activation only) | phase-1/accounting-engine — merged into `main` (PR #3, `b84d493`, owner-approved merge) | ⏳ Owner review; CA review of templates |
-| 2 | Sites, quick entry & Rojmel | 🔄 In progress — start approved by the owner 2026-12-10 (plan PR #4 merged, `eff23ad`); PR 1 (parties and sites) open | C-7 (staging only); real use also needs G1/G4 + activation | phase-2/parties-sites | — |
+| 2 | Sites, quick entry & Rojmel | 🔄 In progress — PR 1 (parties and sites) merged via PR #5 (`e0f3109`, main CI run 48504379606 green); PR 2 (categories, budgets, quick entry v2) open on `phase-2/categories-budgets-entry` | C-7 (staging only); real use also needs G1/G4 + activation | phase-2/parties-sites | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
 | 4 | Labour | ⏸ | C-5 | — | — |
 | 5 | Vendors, contractors & materials | ⏸ | — | — | — |
@@ -27,7 +27,7 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 | C-4 | GST status | ❓ Open | |
 | C-5 | Thekedar commission model | ❓ Open | |
 | C-6 | Go-live date & opening balances | ❓ Open | |
-| C-7 | Hosting & key custody | ❓ Open | |
+| C-7 | Hosting & key custody | ⏸ DEFERRED BY OWNER (2026-12-10). Hosting expenditure authorized: INR 0. Deployment authorization: NONE. Independent development continues. | Raise again only on a trigger (see doc 15 C-7) |
 
 ## Planning deliverables
 - [x] PRD v2 · [x] Business analysis · [x] Architecture v2 · [x] ER diagram v2 · [x] Schema v2
@@ -67,7 +67,7 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 ## Phase 0 carried forward
 - Security limitations: F-02 (inline `<script>` allowed by CSP, narrowed), F-04 + F-06 deferred to Phase 8, no branch protection (PR-only process, ADR-0027), no external pen test.
 - Deferred tasks: boundary lint plugin, `/dev/ui` gallery, `NumberSequence`, policy registry viewer, client-side image compression.
-- Business decisions C-1…C-7: all open (table above); collected via `docs/phase-1-questionnaire-gu.md`.
+- Business decisions C-1…C-6: open; C-7 deferred by the owner (table above); collected via `docs/phase-1-questionnaire-gu.md`.
 
 ## Phase 1 — Core accounting engine & configurable business setup
 Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
@@ -89,13 +89,17 @@ Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [ ] CA review of chart templates — pending
 - [ ] Quick-entry 10–15 s target measured with a real user — pending (system time 0.66–0.84 s measured)
 
+## Tracked follow-ups
+- [ ] **FU-1 — Gujarati party-name duplicate key** (found in PR 2, 2026-12-10). `partyNameKey` (`src/modules/parties/schemas.ts`, PR 1) drops Gujarati vowel signs (matras), so e.g. "મજૂરી" and "મજર" get the same key and the duplicate-party warning can be over-broad. Effect: extra "may already exist" warnings only. The index is not unique; no data is lost or merged. Fix: keep `\p{M}` as `categoryNameKey` now does, and recompute `party.name_key` for existing rows in a migration (JS normalization, run once). Regression test: `tests/unit/phase2-categories.test.ts` (`it.fails` "party names: FU-1 open"), to be turned into a normal test with the fix.
+- [x] Test-database safeguard: one suite at a time on `siteledger_test` (advisory lock; docs/12 §5, CLAUDE.md) — PR 2.
+
 ## Phase 2 — Sites, quick entry & Rojmel
 Plan: `docs/phase-2-plan.md` · ADRs 0033–0037 · Staging proposal (C-7): `docs/staging-proposal.md`
 - [x] P2-M1 ADRs 0033–0037, doc reconciliation (doc 05 Party/Site; doc 11 matrix), staging proposal
 - [x] P2-M2 Parties — `/parties` (list, search, filters; add/change with duplicate warning; several types per party; PAN and bank details encrypted, masked for viewers; GSTIN unique, nothing about GST assumed; inactive instead of delete; no opening balance)
 - [x] P2-M3 Sites — `/sites` (site-scoped list, search, status filter; full site record; status lifecycle with history and reasons; CLOSED unreachable; milestones; progress history; change orders as records; photos and documents with site-scoped access; code locked once used)
-- [ ] P2-M4 Cost heads, categories, budgets (PR 2)
-- [ ] P2-M5 Quick entry v2 (PR 2)
+- [x] P2-M4 Cost heads, categories, budgets (PR 2) — `/settings/categories` (categories and cost heads; search, filters, order, on/off; starter list added only on request, as DRAFT, mapped through account roles; approval by `category.approve`; mapping locked once used, also by DB trigger; transfers, owner money and contract revenue refused); `/sites/[id]/budget` (original + revisions with reason and date, prepare → send → approve/send back, never by the preparer (app + DB CHECK), frozen once decided (DB trigger), spent from recorded entries via the metric registry, warning levels only after the owner sets them — 80/100 % shown as suggestions)
+- [x] P2-M5 Quick entry v2 (PR 2) — `/entries/quick` (money paid/received, transfer; large category buttons, recent first; site default when one site; payment-mode chips; party; date; note; draft or record per approval policy; same-day duplicate warning; repeat as a fresh draft with its own key and no approval copied; supervisors get `voucher.read/create` for drafts). Machine time 0.18 s at 360 px (E2E); the human 10–15 s target is **not** verified
 - [ ] P2-M6 Attachments for entries, compression (PR 3)
 - [ ] P2-M7 Approvals and recurring drafts (PR 3)
 - [ ] P2-M8 Rojmel day view and day close (PR 4)
@@ -103,8 +107,15 @@ Plan: `docs/phase-2-plan.md` · ADRs 0033–0037 · Staging proposal (C-7): `doc
 - [ ] P2-M10 Offline drafts (PR 5)
 - [ ] P2-M11 Site overview v1 and dashboard (PR 6)
 - [ ] P2-M12 Reports (PR 6)
-- [~] P2-M13 Permissions — PR 1 actions in the matrix (12 actions × 6 roles); continues per PR
-- [~] P2-M14 UI/UX — PR 1 screens at 360/768/1280, en/gu, light/dark (`docs/screenshots/phase-2/`); Gujarati proofread and moderated timing pending
-- [ ] P2-M15 Staging — ⛔ blocked by C-7 (proposal ready)
+- [~] P2-M13 Permissions — PR 1 (12 actions) + PR 2 (13 actions) in the matrix × 6 roles; continues per PR
+- [~] P2-M14 UI/UX — PR 1 and PR 2 screens at 360/768/1280, en/gu, light/dark (`docs/screenshots/phase-2/`); native Gujarati proofread, manual accessibility review and moderated timing pending
+- [ ] P2-M15 Staging — ⏸ C-7 deferred by the owner (₹0, no deployment). Proposal and read-only VPS audit checklist ready (`docs/staging-proposal.md`). Pending until C-7 is approved:
+  - [ ] staging provisioning
+  - [ ] public/staging HTTPS
+  - [ ] offline sync on real devices
+  - [ ] supervisor phone tests at sites
+  - [ ] staging backup/restore drills
+  - [ ] external monitoring
+  - [ ] deployment-specific security validation
 - [ ] P2-M16 Test report, completion report
 

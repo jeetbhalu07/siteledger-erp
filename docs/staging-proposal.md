@@ -1,6 +1,6 @@
 # Staging environment proposal (decision C-7) — PROPOSAL ONLY
 
-Status: **for the owner's decision.**
+Status: **C-7 DEFERRED BY OWNER (2026-12-10).** Hosting expenditure authorized: INR 0. Deployment authorization: NONE. This proposal stays on file; nothing below is to be bought, provisioned or deployed until the owner approves C-7.
 - Nothing has been provisioned, bought, configured or deployed.
 - Prices are rough public list-price ranges as of late 2026, to be checked by the owner before buying. They are not quotes.
 
@@ -50,3 +50,27 @@ Everything else in Phase 2 is developed and verified locally and in CI.
 4. Off-site backup target.
 5. Approval to purchase. Claude will not buy or provision anything.
 6. Whether staging may ever hold real data (recommended: no).
+
+## Read-only VPS resource audit checklist (prepared, not run)
+
+For later use **only with the owner's approval**, if the owner wants to know whether the existing VPS could host SiteLedger staging.
+- **Do not connect to the server now.** Nothing here has been run.
+- When it is run, it is read-only: no installs, restarts, config edits, firewall changes, container or volume changes, or package updates.
+- Output is shared with the owner. Nothing is copied off the server except the summary.
+
+| # | Area | What to look at (read-only commands, for example) | Why it matters |
+|---|---|---|---|
+| 1 | OS and uptime | `uname -a`, `cat /etc/os-release`, `uptime` | Supported Ubuntu LTS; pending reboots |
+| 2 | CPU | `nproc`, `lscpu`, load averages in `uptime` | Headroom for web + worker + PostgreSQL |
+| 3 | Memory | `free -h`, swap size | Staging needs ≈ 1.5–2 GB free in steady state |
+| 4 | Disk | `df -h`, `df -i`, `du -sh /var/lib/docker` (if allowed) | ≥ 20 GB free for images, DB, files and 14 days of backups |
+| 5 | Existing applications | `docker ps --format`, `systemctl list-units --type=service --state=running`, `ls /etc/nginx/sites-enabled` | Isolation rule: no shared containers, volumes, databases or compose projects |
+| 6 | Database services | `systemctl status postgresql*`, `docker ps` for DB images, listening 5432 | Staging needs its own PostgreSQL 16 instance/container, never a shared database |
+| 7 | Ports | `ss -tulpn` (read-only) | 80/443 ownership by an existing reverse proxy; conflicts |
+| 8 | Reverse proxy | `nginx -T` (read-only dump) or Caddy/Traefik config listing | Whether a separate server block/subdomain can be added later without touching others |
+| 9 | Backup capacity | Existing backup jobs (`crontab -l`, `/etc/cron.*`), free space, off-site target | Room for encrypted nightly dumps without displacing existing backups |
+| 10 | Security configuration | `sshd -T` (key-only? root login?), `ufw status` / `nft list ruleset`, unattended-upgrades, fail2ban status | Minimum baseline for staging (doc 14) |
+| 11 | Deployment isolation | Docker contexts/compose project names, users and groups, `/opt` and `/srv` layout | A dedicated user, directory, compose project and network for SiteLedger only |
+| 12 | Monitoring and logs | `journalctl --disk-usage`, log rotation, existing uptime checks | Disk-full risk; alert path |
+
+Decision rule for the owner: if items 3, 4, 5, 6 or 11 show contention or shared services, a separate small VPS is recommended over sharing the existing one.

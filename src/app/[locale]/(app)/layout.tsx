@@ -28,9 +28,9 @@ async function Shell({ locale, children }: { locale: Locale; children: React.Rea
     quickActions: [
       ...(can(ctx.auth, "voucher.create")
         ? ([
-            { key: "moneyIn", href: "/entries/new?intent=MONEY_IN" },
-            { key: "moneyOut", href: "/entries/new?intent=MONEY_OUT" },
-            { key: "transfer", href: "/entries/new?intent=TRANSFER" },
+            { key: "moneyOut", href: "/entries/quick?kind=OUT" },
+            { key: "moneyIn", href: "/entries/quick?kind=IN" },
+            { key: "transfer", href: "/entries/quick?kind=TRANSFER" },
           ] as const)
         : []),
       ...(can(ctx.auth, "users.manage") ? ([{ key: "addUser", href: "/settings/users?new=1" }] as const) : []),

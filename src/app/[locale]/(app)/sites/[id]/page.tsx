@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, PiggyBank, Plus } from "lucide-react";
 import type { Locale } from "@/i18n/routing";
 import { Link } from "@/i18n/navigation";
 import { requirePageContext, requirePagePermission } from "@/server/auth/guards";
@@ -50,6 +50,7 @@ async function Content({ locale, id }: { locale: Locale; id: string }) {
           <>
             {manage ? <StatusDialog siteId={s.id} version={s.version} from={s.status} next={s.nextStatuses} today={today} /> : null}
             {manage ? <Button asChild variant="outline" className="h-11"><Link href={`/sites/${s.id}/edit`}><Pencil className="size-4" aria-hidden />{t("edit")}</Link></Button> : null}
+            {can(ctx.auth, "budget.read") ? <Button asChild variant="outline" className="h-11"><Link href={`/sites/${s.id}/budget`}><PiggyBank className="size-4" aria-hidden />{t("budget")}</Link></Button> : null}
             {progress ? <ProgressDialog siteId={s.id} today={today} current={s.progressPct} /> : null}
           </>
         } />

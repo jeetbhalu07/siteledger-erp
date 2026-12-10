@@ -6,14 +6,15 @@ import { assertSiteAccess, authorize } from "@/server/authz/authorize";
 import type { Actor } from "@/modules/ledger/service";
 import { setPeriodStatus } from "@/modules/ledger/service";
 import {
-  approvalRequired, approveVoucher, cancelVoucher, createDraft, deleteDraft, finishVoucher, postVoucher, returnToDraft, reverseVoucher, submitVoucher, updateDraft,
+  approvalRequired, approveVoucher, cancelVoucher, createDraft, deleteDraft, findPossibleDuplicates, finishVoucher, lockClientKey, postVoucher, returnToDraft, reverseVoucher,
+  submitVoucher, updateDraft,
 } from "@/modules/vouchers/service";
 import { saveAccount, setAccountStatus } from "@/modules/coa/service";
 import { approveImport, archiveImport, cancelImport, commitImport, remapImport, reviewImport, stageManual } from "@/modules/imports/service";
 import { assertVoucherInScope, payloadSiteIds } from "./scope";
 import {
   accountSchema, accountStatusSchema, approveImportSchema, archiveImportSchema, batchIdSchema, entryIdSchema, entryReasonSchema, entryReverseSchema,
-  entrySaveSchema, entryUpdateSchema, manualStageSchema, periodLockSchema, periodReopenSchema, remapSchema,
+  entrySaveSchema, entryUpdateSchema, manualStageSchema, periodLockSchema, periodReopenSchema, quickEntrySchema, remapSchema,
 } from "./schemas";
 
 /**
@@ -39,16 +40,42 @@ async function finish(ctx: ActionContext, id: string) {
 
 export const saveEntryAction = defineAction({ schema: entrySaveSchema, permission: "voucher.create" }, async (input, ctx) => {
   checkSites(ctx, input.payload);
-  const v = await createDraft(ctx.tx, actor(ctx), { intent: input.intent, payload: input.payload, clientKey: input.clientKey });
+  const v = await createDraft(ctx.tx, actor(ctx), { intent: input.intent, payload: input.payload, clientKey: input.clientKey, allSites: ctx.auth.allSites });
   const status = input.finish && v.status === "DRAFT" ? await finish(ctx, v.id) : v.status;
   done();
   return { id: v.id, status };
 });
 
+type Duplicate = { id: string; status: string; createdAt: string };
+
+/**
+ * Quick entry v2 (P2-M5). Same voucher path as every entry (draft → approval policy → ledger engine). Before the first
+ * save of a key it looks for a possible duplicate and, unless the user confirmed, answers with the matches instead.
+ * A repeat is a new draft with its own key; it only remembers which entry it repeated.
+ */
+export const saveQuickEntryAction = defineAction({ schema: quickEntrySchema, permission: "voucher.create" }, async (input, ctx) => {
+  checkSites(ctx, input.payload);
+  const repeatOf = typeof input.payload.repeatOfId === "string" ? input.payload.repeatOfId : null;
+  if (repeatOf) await assertVoucherInScope(ctx.tx, ctx.auth, repeatOf);
+  const opts = { allSites: ctx.auth.allSites };
+  await lockClientKey(ctx.tx, ctx.auth.orgId, input.clientKey);
+  const known = await ctx.tx.voucher.findFirst({ where: { organizationId: ctx.auth.orgId, clientKey: input.clientKey }, select: { id: true } });
+  if (!known && !input.confirmDuplicate) {
+    const matches = await findPossibleDuplicates(ctx.tx, ctx.auth.orgId, input.intent, input.payload, opts);
+    if (matches.length) {
+      return { status: "POSSIBLE_DUPLICATE" as const, id: null, matches: matches.map((m): Duplicate => ({ id: m.id, status: m.status, createdAt: m.createdAt.toISOString() })) };
+    }
+  }
+  const v = await createDraft(ctx.tx, actor(ctx), { intent: input.intent, payload: input.payload, clientKey: input.clientKey, ...opts });
+  const status = input.finish && v.status === "DRAFT" ? await finish(ctx, v.id) : v.status;
+  done();
+  return { status, id: v.id, matches: [] as Duplicate[] };
+});
+
 export const updateEntryAction = defineAction({ schema: entryUpdateSchema, permission: "voucher.create" }, async (input, ctx) => {
   await assertVoucherInScope(ctx.tx, ctx.auth, input.id);
   checkSites(ctx, input.payload);
-  const v = await updateDraft(ctx.tx, actor(ctx), { id: input.id, version: input.version, payload: input.payload });
+  const v = await updateDraft(ctx.tx, actor(ctx), { id: input.id, version: input.version, payload: input.payload, allSites: ctx.auth.allSites });
   const status = input.finish ? await finish(ctx, v.id) : v.status;
   done();
   return { id: v.id, status };
