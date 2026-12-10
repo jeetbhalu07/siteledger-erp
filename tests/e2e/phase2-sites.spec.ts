@@ -76,7 +76,7 @@ test("owner adds a client (with the duplicate warning) and a supplier", async ({
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(/Party P-\d{4} added/u)).toBeVisible();
   await page.goto("/en/parties");
-  await expect(page.getByText("Synthetic Cement Traders")).toBeVisible();
+  await expect(page.getByText("Synthetic Cement Traders").filter({ visible: true }).first()).toBeVisible();
   await shot(page, "03-parties-en-1280");
   await ctx.close();
 });
@@ -141,9 +141,9 @@ test("supervisor on a phone sees only their site, records progress and adds a ph
   await expect(page.getByRole("heading", { name: /Welcome/u })).toBeVisible();
   supervisorState = await ctx.storageState();
   await page.goto("/en/sites");
-  await expect(page.getByText("Synthetic Riverside Tower")).toBeVisible();
-  await expect(page.getByText("Synthetic Hill Bungalow")).toHaveCount(0);
-  await page.getByText("Synthetic Riverside Tower").click();
+  await expect(page.getByText("Synthetic Riverside Tower").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("Synthetic Hill Bungalow").filter({ visible: true })).toHaveCount(0);
+  await page.getByText("Synthetic Riverside Tower").filter({ visible: true }).first().click();
   await expect(page.getByRole("heading", { name: "Synthetic Riverside Tower" })).toBeVisible();
   // Supervisors record work; they cannot edit the site or its status, and do not see the contract value.
   await expect(page.getByText("₹1,25,00,000.00")).toHaveCount(0);
@@ -176,7 +176,7 @@ test("another supervisor cannot open the first site, even by its address", async
   await signIn(page, s.email, s.password);
   await expect(page.getByRole("heading", { name: /Welcome/u })).toBeVisible();
   await page.goto("/en/sites");
-  await expect(page.getByText("Synthetic Hill Bungalow")).toBeVisible();
+  await expect(page.getByText("Synthetic Hill Bungalow").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText("Synthetic Riverside Tower")).toHaveCount(0);
   // Pages stream, so the answer is the "not found" page (the file route below answers a real 404).
   await page.goto(`/en${siteUrl}`);
