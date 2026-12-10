@@ -94,7 +94,7 @@ test("supervisor on a phone: quick entry as a draft and the duplicate warning (m
 
   await page.goto("/en/entries/quick?kind=OUT");
   await expect(page.getByRole("heading", { name: "Quick entry" })).toBeVisible();
-  const amount = page.getByLabel("Amount");
+  const amount = page.getByLabel("Amount").filter({ visible: true });
   await expect(amount).toBeFocused();
   // Unapproved categories are marked. (With one site it is chosen already; this supervisor has two.)
   await expect(page.getByRole("button", { name: /Transport\s*Not approved yet/u })).toBeVisible();
@@ -140,7 +140,7 @@ test("owner records a quick entry and repeats it as a new entry", async ({ brows
   const ctx = await browser.newContext({ storageState: ownerState, viewport: { width: 360, height: 780 } });
   const page = await ctx.newPage();
   await page.goto("/en/entries/quick?kind=OUT");
-  const amount = page.getByLabel("Amount");
+  const amount = page.getByLabel("Amount").filter({ visible: true });
   await amount.fill("2500");
   await page.getByRole("button", { name: "Labour wages", exact: true }).click();
   await selectByText(page, "Site", SITE);

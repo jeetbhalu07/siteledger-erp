@@ -26,9 +26,16 @@ async function shot(page: Page, name: string) {
 }
 
 async function pick(page: Page, label: string, option: string) {
-  await page.getByRole("combobox", { name: label, exact: true }).click();
-  // Only the popover that is open now (a previous one may still be animating closed).
-  await page.locator('[data-slot="popover-content"][data-state="open"]').getByRole("option", { name: option }).click();
+  const open = page.locator('[data-slot="popover-content"][data-state="open"]');
+  // A click while the previous picker is still closing is taken as an "outside click" and opens nothing:
+  // wait until no picker is open, then open this one, and retry the opening click only if no picker appeared.
+  await expect(open).toHaveCount(0);
+  await expect(async () => {
+    if ((await open.count()) === 0) await page.getByRole("combobox", { name: label, exact: true }).click();
+    await expect(open).toHaveCount(1, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  await open.getByRole("option", { name: option }).click();
+  await expect(open).toHaveCount(0);
 }
 
 /**
@@ -61,7 +68,7 @@ test("accountant records money in, money out and a transfer; balances and report
 
   // Money received.
   await page.goto("/en/entries/new?intent=MONEY_IN");
-  await page.getByLabel("Amount").fill("25000");
+  await page.getByLabel("Amount").filter({ visible: true }).fill("25000");
   await pick(page, "Received in", "Cash – office");
   await pick(page, "Received for", "Other income");
   await page.getByLabel(/From whom/u).fill("Test Client");
@@ -70,11 +77,11 @@ test("accountant records money in, money out and a transfer; balances and report
   await page.getByRole("button", { name: "Record" }).click();
   await expect(page.getByText("Entry recorded.")).toBeVisible();
   // The form is ready for the next entry; a second click cannot repeat the same entry (new form key).
-  await expect(page.getByLabel("Amount")).toHaveValue("");
+  await expect(page.getByLabel("Amount").filter({ visible: true })).toHaveValue("");
 
   // Money paid.
   await page.goto("/en/entries/new?intent=MONEY_OUT");
-  await page.getByLabel("Amount").fill("1200.50");
+  await page.getByLabel("Amount").filter({ visible: true }).fill("1200.50");
   if (!(await page.getByRole("combobox", { name: "Paid from" }).textContent())?.includes("Cash – office")) await pick(page, "Paid from", "Cash – office");
   await pick(page, "Paid for", "Site miscellaneous");
   await page.getByRole("button", { name: "Record" }).click();
@@ -82,7 +89,7 @@ test("accountant records money in, money out and a transfer; balances and report
 
   // Cash deposited in the bank.
   await page.goto("/en/entries/new?intent=TRANSFER");
-  await page.getByLabel("Amount").fill("10000");
+  await page.getByLabel("Amount").filter({ visible: true }).fill("10000");
   await pick(page, "From", "Cash – office");
   await pick(page, "To", "Demo Bank");
   await page.getByRole("button", { name: "Record" }).click();
@@ -217,7 +224,8 @@ test("quick entry: system time for a money-out entry on a phone", async ({ brows
   for (let i = 0; i < 3; i++) {
     const t0 = Date.now();
     await page.goto("/en/entries/new?intent=MONEY_OUT");
-    await expect(page.getByLabel("Amount")).toBeFocused();
+    // Visible field only: Next.js can keep the previous visit of this same route as a hidden copy for a moment.
+    await expect(page.getByLabel("Amount").filter({ visible: true })).toBeFocused();
     await page.keyboard.type(`${10 + i}.25`);
     if (!(await page.getByRole("combobox", { name: "Paid from" }).textContent())?.includes("Cash – office")) await pick(page, "Paid from", "Cash – office");
     await pick(page, "Paid for", "Site miscellaneous");
@@ -239,7 +247,7 @@ test("data-entry user: simple view, drafts only, no reports, no accounting words
   await page.goto("/en/entries/new?intent=MONEY_OUT");
   await expect(page.getByText(/You can save drafts/u)).toBeVisible();
   await expect(page.getByRole("button", { name: "Record" })).toHaveCount(0);
-  await page.getByLabel("Amount").fill("350");
+  await page.getByLabel("Amount").filter({ visible: true }).fill("350");
   await pick(page, "Paid from", "Cash – office");
   await pick(page, "Paid for", "Site miscellaneous");
   expect(await page.locator("main").innerText()).not.toMatch(BANNED);

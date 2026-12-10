@@ -97,6 +97,34 @@ describe("parties", () => {
     expect(saved.status).toBe("SAVED");
   });
 
+  it("FU-1: Gujarati names that differ only by vowel signs are not duplicates; the same name is", async () => {
+    as(ownerCtx);
+    await okData(parties.createPartyAction(party({ name: "મજૂરી સપ્લાયર્સ", phone: null })));
+    // Same consonants, different vowel signs (matras): a different name, no warning.
+    const other = await okData(parties.createPartyAction(party({ name: "મજર સપ્લાયર્સ", phone: null })));
+    expect(other.status).toBe("SAVED");
+    // Same name with different spacing and punctuation: still a likely duplicate.
+    const dup = await okData(parties.createPartyAction(party({ name: "મજૂરી  સપ્લાયર્સ.", phone: null })));
+    expect(dup.status).toBe("POSSIBLE_DUPLICATE");
+  });
+
+  it("FU-1: the key recompute updates only out-of-date keys and is idempotent", async () => {
+    const { staleKeys } = await import("../../scripts/recompute-party-name-keys");
+    const { partyNameKey } = await import("@/modules/parties/schemas");
+    const row = await ownerDb.party.findFirstOrThrow({ where: { organizationId: orgId, name: "મજૂરી સપ્લાયર્સ" } });
+    // Simulate a key written by the old function (vowel signs dropped).
+    await ownerDb.party.update({ where: { id: row.id }, data: { nameKey: "મજરસપલયરસ" } });
+    const before = await ownerDb.party.findMany({ where: { organizationId: orgId }, select: { id: true, name: true, nameKey: true } });
+    const stale = staleKeys(before.map((p) => ({ id: p.id, name: p.name, name_key: p.nameKey })));
+    expect(stale).toEqual([{ id: row.id, key: partyNameKey("મજૂરી સપ્લાયર્સ") }]);
+    const { execFileSync } = await import("node:child_process");
+    const out = execFileSync("npx", ["tsx", "--conditions=react-server", "scripts/recompute-party-name-keys.ts", "--apply", process.env.MIGRATION_DATABASE_URL!], { encoding: "utf8" });
+    expect(out).toMatch(/updated \d+ keys/u);
+    expect((await ownerDb.party.findUniqueOrThrow({ where: { id: row.id } })).nameKey).toBe(partyNameKey("મજૂરી સપ્લાયર્સ"));
+    const again = execFileSync("npx", ["tsx", "--conditions=react-server", "scripts/recompute-party-name-keys.ts", "--apply", process.env.MIGRATION_DATABASE_URL!], { encoding: "utf8" });
+    expect(again).toMatch(/keys out of date: 0/u);
+  });
+
   it("refuses a GSTIN already used by another party", async () => {
     as(ownerCtx);
     await okData(parties.createPartyAction(party({ name: "GST Party One", phone: null, gstin: "24ABCDE1234F1Z5" })));

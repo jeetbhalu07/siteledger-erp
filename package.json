@@ -20,6 +20,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:test:reset": "./scripts/db/reset-test-db.sh",
+    "db:party-keys": "tsx --conditions=react-server scripts/recompute-party-name-keys.ts",
     "jobs:setup": "tsx --conditions=react-server scripts/jobs-setup.ts",
     "verify:db": "tsx --conditions=react-server scripts/verify-db.ts",
     "verify:ledger": "tsx scripts/verify-ledger.ts",

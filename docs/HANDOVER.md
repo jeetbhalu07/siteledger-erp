@@ -4,6 +4,24 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-10 — Session 11b: FU-1 fixed (separate PR)
+
+**Done**
+- `partyNameKey` keeps Gujarati vowel signs (matras), so names differing only by matras no longer trigger the duplicate-party warning. Spacing, case, punctuation and "Shree/M/s" prefixes are still ignored.
+- `scripts/recompute-party-name-keys.ts` (`npm run db:party-keys`, dry run by default, `--apply` writes) recomputes stored keys. It is idempotent and touches only `party.name_key`. Dev has 0 parties, so there was nothing to apply.
+- Tests: the former `it.fails` is a normal unit test; 2 integration tests (duplicate rule with Gujarati names; recompute updates only stale keys and a second run finds none).
+- Branch `phase-2/fu-1-party-name-key`, cut from `phase-2/categories-budgets-entry` (PR #6). Its PR shows PR #6's commits until #6 is merged.
+
+**Merge record**
+- PR #6 (Package 2) merged with a merge commit **`792506a`** after the owner's written approval. Pre-merge: head `9a8f357`, CLEAN, CI runs 48517143384 (push) and 48517148473 (pull request) green (secrets-scan, verify, images). Branch kept. Post-merge `main` CI [run 48526387099](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48526387099) on `792506a`: **success** (secrets-scan; verify: unit 76 + 1 expected failure (FU-1 marker, not yet fixed on main), integration 568, E2E 30, `verify:db`, `verify:ledger`, audit; images: build, Trivy ×3, smoke).
+- PR #7 CI on `8abd22a`: push [run 48528749018](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48528749018) and pull request [run 48528757288](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48528757288) **success** (secrets-scan, verify, images). Tests: unit 77, integration 570, E2E 30 = 677 passing, 0 expected failures. CLEAN against `main`.
+- This branch was then brought up to date with `main` by a merge commit (no force-push); its diff against `main` is the FU-1 change only.
+
+**Next steps**
+1. Owner: review and approve the FU-1 PR #7 (not merged). After deployment of real data, run `npm run db:party-keys -- --apply` once (only if parties exist).
+
+---
+
 ## 2026-12-10 — Session 11: PR #5 merged; C-7 deferred; PR 2 categories, budgets and quick entry v2
 
 **Done**
