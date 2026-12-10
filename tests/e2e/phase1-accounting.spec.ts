@@ -217,7 +217,8 @@ test("quick entry: system time for a money-out entry on a phone", async ({ brows
   for (let i = 0; i < 3; i++) {
     const t0 = Date.now();
     await page.goto("/en/entries/new?intent=MONEY_OUT");
-    await expect(page.getByLabel("Amount")).toBeFocused();
+    // Visible field only: Next.js can keep the previous visit of this same route as a hidden copy for a moment.
+    await expect(page.getByLabel("Amount").filter({ visible: true })).toBeFocused();
     await page.keyboard.type(`${10 + i}.25`);
     if (!(await page.getByRole("combobox", { name: "Paid from" }).textContent())?.includes("Cash – office")) await pick(page, "Paid from", "Cash – office");
     await pick(page, "Paid for", "Site miscellaneous");

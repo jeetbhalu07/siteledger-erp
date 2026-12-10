@@ -12,8 +12,12 @@ Update this at the end of every session. Newest entry on top.
 - Tests: the former `it.fails` is a normal unit test; 2 integration tests (duplicate rule with Gujarati names; recompute updates only stale keys and a second run finds none).
 - Branch `phase-2/fu-1-party-name-key`, cut from `phase-2/categories-budgets-entry` (PR #6). Its PR shows PR #6's commits until #6 is merged.
 
+**Merge record**
+- PR #6 (Package 2) merged with a merge commit **`792506a`** after the owner's written approval. Pre-merge: head `9a8f357`, CLEAN, CI runs 48517143384 (push) and 48517148473 (pull request) green (secrets-scan, verify, images). Branch kept. Post-merge `main` CI to be confirmed.
+- This branch was then brought up to date with `main` by a merge commit (no force-push); its diff against `main` is the FU-1 change only.
+
 **Next steps**
-1. Owner: review and approve PR #6, then the FU-1 PR (not merged). After deployment of real data, run `npm run db:party-keys -- --apply` once (only if parties exist).
+1. Owner: review and approve the FU-1 PR #7 (not merged). After deployment of real data, run `npm run db:party-keys -- --apply` once (only if parties exist).
 
 ---
 
