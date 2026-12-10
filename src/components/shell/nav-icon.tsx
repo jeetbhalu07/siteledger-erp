@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Briefcase, Building2, CalendarRange, Home, ListTree, Lock, ReceiptText, ScrollText, Settings, ShieldCheck, Upload, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Briefcase, Building2, CalendarRange, Contact, HardHat, Home, ListTree, Lock, ReceiptText, ScrollText, Settings, ShieldCheck, Upload, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { NavIcon } from "@/config/navigation";
 
 export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
@@ -17,4 +17,6 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   chart: BarChart3,
   calendar: CalendarRange,
   upload: Upload,
+  hardhat: HardHat,
+  contact: Contact,
 };

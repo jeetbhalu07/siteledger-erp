@@ -7,7 +7,10 @@ export type E2ECreds = {
   newcomer: { email: string; password: string };
   viewer: { email: string; password: string };
   otherOrgMembershipId: string;
-  demo: { accountant: { email: string; password: string; totpSecret: string }; clerk: { email: string; password: string } };
+  demo: {
+    accountant: { email: string; password: string; totpSecret: string }; clerk: { email: string; password: string };
+    owner: { email: string; password: string; totpSecret: string }; supervisor: { email: string; password: string }; otherSupervisor: { email: string; password: string };
+  };
   xss: { email: string; password: string; totpSecret: string; memberMembershipId: string };
 };
 

@@ -28,6 +28,12 @@ export const PERMISSIONS = {
   "import.run": { group: "accounting" },
   "import.approve": { group: "accounting" },
   "reports.finance.read": { group: "accounting" },
+  "site.read": { group: "sites" },
+  "site.create": { group: "sites" },
+  "site.manage": { group: "sites" },
+  "site.progress": { group: "sites" },
+  "party.read": { group: "parties" },
+  "party.manage": { group: "parties" },
 } as const satisfies Record<string, { group: string }>;
 
 export type Permission = keyof typeof PERMISSIONS;

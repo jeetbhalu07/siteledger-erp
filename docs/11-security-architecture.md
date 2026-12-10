@@ -49,8 +49,16 @@
 | `import.run` | Register record sources, upload, map, validate, review | ✔ | ✔ | ✔ | — | — | — |
 | `import.approve` | Approve and post an import | ✔ | ✔ | — | — | — | — |
 | `reports.finance.read` | Money reports | ✔ | ✔ | ✔ | — | — | — |
+| `site.read` | Sites: list and open (site-limited users: only assigned sites) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `site.create` / `site.manage` | Add sites / change site record, status, change orders, documents, remove files | ✔ | ✔ | — | — | — | — |
+| `site.progress` | Record progress, milestones and photos (assigned sites) | ✔ | ✔ | — | ✔ | — | — |
+| `party.read` / `party.manage` | Parties: view (PAN/bank masked) / add, change, make inactive (full PAN/bank) | ✔ | ✔ | ✔ | read | ✔ | read |
 
   \* needs a recent password + 2FA confirmation (step-up). Pages a user may not open render "not found".
+
+  Phase 2 (PR 1) site rules: every action on an existing site checks site access first and answers "not found" for a site
+  outside it; site photos/documents are readable only with access to the linked site (unlinked uploads: uploader only);
+  contract value and change-order amounts are shown only with `site.manage` or `reports.finance.read`.
 
   Phase 1 screens and their checks (all server-side, `src/features/accounting/actions.ts` + route handlers; 20 actions × 6 roles in the matrix):
 

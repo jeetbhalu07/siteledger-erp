@@ -19,6 +19,9 @@ export function segmentLabel(t: Translate, seg: string, parent: string | undefin
   if (parent === "entries" && seg === "new") return tr("entries.new");
   if (grandparent === "entries" && seg === "edit") return tr("entries.editTitle");
   if (parent === "imports" && seg === "manual") return tr("imports.manualTitle");
+  if (parent === "sites" && seg === "new") return tr("sites.new");
+  if (grandparent === "sites" && seg === "edit") return tr("sites.edit");
+  if (parent === "parties" && seg === "new") return tr("parties.new");
   if (parent === "users") return tr("users.details");
   return tr("nav.details");
 }

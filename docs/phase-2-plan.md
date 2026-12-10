@@ -162,3 +162,17 @@ Order: M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8 → M9 → M10 → M1
 7. Time with one or two supervisors for the moderated quick-entry test.
 
 Still open from Phase 1 (they don't block building Phase 2, but block real use): Q1–Q10 (gates G1–G6), CA review of the chart templates, owner acceptance of Phases 0 and 1, the Gujarati proofread and the accessibility review.
+
+## 9. Implementation notes and discrepancies (recorded during implementation)
+
+Where the owner's Phase 2 authorization brief (2026-12-10) and this plan differ, the approved architecture was followed and the difference is listed here.
+
+| # | Brief says | Implemented | Why |
+|---|---|---|---|
+| D1 | Site states "draft, active, on hold, completed" | `UPCOMING` (shown as "Not started"; the draft state), `ACTIVE`, `ON_HOLD`, `COMPLETED`. `CLOSED` exists in the schema but is unreachable (DB trigger) | Roadmap/doc 05 enum; financial closure is Phase 7 with a frozen closure report. "Work completed" is not financial closure |
+| D2 | "Do not allow deletion of sites with financial history" | Sites (and parties) are **never** deleted (DB guard trigger); they change status or become inactive | Stricter: references from photos, history and future entries stay valid; simpler to audit |
+| D3 | "Assigned supervisor" and "assigned staff" | One primary supervisor per site (`supervisor_membership_id`, who is given site access automatically) + staff = everyone with site access (`membership_site`, managed under Users) | Reuses the existing site-scope mechanism; no second assignment table |
+| D4 | Not in the brief | Change orders (extra/less work) as **records only** | Listed in plan P2-M3; nothing is billed or posted from them (billing is Phase 6) |
+| D5 | Site contract amount | Recorded on the site, labelled "not money received or earned"; **hidden from supervisors** (shown only with `site.manage` or `reports.finance.read`) | Contract value is commercial information; it is not revenue (doc 08 §4 rule 6) |
+| D6 | Party "tax details where applicable" | GSTIN (format check, unique per organization) and PAN (encrypted) recorded as given; nothing about GST is assumed or posted | C-4 (GST status) is open |
+| D7 | Site photo compression | Site photos are accepted up to 8 MB without client-side compression in PR 1 | Compression, EXIF strip and camera-first capture are P2-M6 (PR 3) and will apply to site photos too |
