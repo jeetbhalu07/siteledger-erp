@@ -24,7 +24,17 @@ async function Shell({ locale, children }: { locale: Locale; children: React.Rea
     mode: ctx.uiMode,
     canAdvanced: can(ctx.auth, "ui.advanced"),
     canSearchPeople: can(ctx.auth, "users.read"),
-    quickActions: can(ctx.auth, "users.manage") ? [{ key: "addUser", href: "/settings/users?new=1" }] : [],
+    // Money entries first: they are the daily task (10–15 s quick entry, doc 10).
+    quickActions: [
+      ...(can(ctx.auth, "voucher.create")
+        ? ([
+            { key: "moneyIn", href: "/entries/new?intent=MONEY_IN" },
+            { key: "moneyOut", href: "/entries/new?intent=MONEY_OUT" },
+            { key: "transfer", href: "/entries/new?intent=TRANSFER" },
+          ] as const)
+        : []),
+      ...(can(ctx.auth, "users.manage") ? ([{ key: "addUser", href: "/settings/users?new=1" }] as const) : []),
+    ],
   };
   return (
     <AppShell data={data} defaultOpen={cookieStore.get("sidebar_state")?.value !== "false"}>

@@ -2,6 +2,8 @@
 
 > **Phase 0 as built (2026-12-08):** `prisma/schema.prisma` + `prisma/migrations/` are authoritative for the foundation tables. Naming differences from this document: Company → `Organization` (multi-tenant, RLS on `organization_id`), UserRole → `MembershipRole` via `Membership`, UserSiteAccess → `MembershipSite`, BackupRun → `OpsRun` (backups, restore tests, jobs). Added: `LoginChallenge`, `RateLimitBucket`. `NumberSequence` deferred to Phase 1. Database sessions run in UTC (ADR-0021).
 
+> **Phase 1 additions (2026-12-09):** ledger core, business setup, chart, cash/bank, vouchers and import staging tables (migrations `20261209120000_ledger_core` … `20261209160000_stakeholders_sources_undecided`, ADR-0028–0031). `20261210090000_voucher_client_key` adds `voucher.client_key UUID NULL` with `UNIQUE (organization_id, client_key)`: the entry form generates the key once, so a repeated submit returns the same draft (ADR-0032). The column is frozen on posted vouchers by `voucher_guard`.
+
 Conventions
 - IDs: `cuid2` strings (`@default(cuid())`); human codes (`ST-2026-001`, `PAY/2026-27/000123`) in separate unique columns.
 - Money: `Decimal @db.Decimal(18,2)`. Quantities: `Decimal(18,3)`. Rates: `Decimal(18,4)`.

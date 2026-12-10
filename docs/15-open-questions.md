@@ -37,6 +37,7 @@ Version 2 (2026-12-08). Each of the original 23 questions is classified:
 ## 🛑 Remaining critical decisions (owner + CA)
 
 Owner questionnaire (simple Gujarati, with examples and suggested defaults): `docs/phase-1-questionnaire-gu.md` (2026-12-09). Answers are recorded here.
+Phase 1 decision matrix and the 10 minimum questions: `docs/phase-1-decision-gate.md`; gates G1–G6 control what stays switched off.
 
 ### C-1. Legal structure and owners — needed before Phase 1 seeds the chart of accounts
 a. What is the legal form today: proprietorship, partnership, LLP or Pvt Ltd?

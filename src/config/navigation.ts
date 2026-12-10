@@ -1,20 +1,33 @@
 import type { Permission } from "@/server/authz/permissions";
 
 /** Single source for sidebar, command palette, settings index and breadcrumbs. */
-export type NavIcon = "home" | "building" | "users" | "shield" | "scroll" | "activity" | "settings" | "lock";
+export type NavIcon =
+  | "home" | "building" | "briefcase" | "users" | "shield" | "scroll" | "activity" | "settings" | "lock"
+  | "receipt" | "wallet" | "list" | "chart" | "calendar" | "upload";
 
 export type NavItem = {
   href: string;
-  label: "home" | "organization" | "users" | "roles" | "auditLog" | "system" | "settings" | "security";
+  label:
+    | "home" | "business" | "organization" | "users" | "roles" | "auditLog" | "system" | "settings" | "security"
+    | "entries" | "money" | "accounts" | "reports" | "periods" | "imports";
   icon: NavIcon;
   permission?: Permission;
   advancedOnly?: boolean;
-  description?: "organizationDesc" | "usersDesc" | "rolesDesc" | "auditDesc" | "systemDesc";
+  description?: "businessDesc" | "organizationDesc" | "usersDesc" | "rolesDesc" | "auditDesc" | "systemDesc";
 };
 
-export const MAIN_NAV: NavItem[] = [{ href: "/", label: "home", icon: "home" }];
+export const MAIN_NAV: NavItem[] = [
+  { href: "/", label: "home", icon: "home" },
+  { href: "/entries", label: "entries", icon: "receipt", permission: "voucher.read" },
+  { href: "/money", label: "money", icon: "wallet", permission: "reports.finance.read" },
+  { href: "/reports", label: "reports", icon: "chart", permission: "reports.finance.read" },
+  { href: "/accounts", label: "accounts", icon: "list", permission: "coa.read" },
+  { href: "/periods", label: "periods", icon: "calendar", permission: "period.manage" },
+  { href: "/imports", label: "imports", icon: "upload", permission: "import.run", advancedOnly: true },
+];
 
 export const SETTINGS_NAV: NavItem[] = [
+  { href: "/settings/business", label: "business", icon: "briefcase", permission: "business.setup", description: "businessDesc" },
   { href: "/settings/organization", label: "organization", icon: "building", permission: "org.settings.manage", description: "organizationDesc" },
   { href: "/settings/users", label: "users", icon: "users", permission: "users.read", description: "usersDesc" },
   { href: "/settings/roles", label: "roles", icon: "shield", permission: "roles.read", description: "rolesDesc" },
@@ -32,10 +45,17 @@ export function visibleNav(items: NavItem[], perms: ReadonlySet<string>, mode: "
 export const SEGMENT_LABELS: Record<string, NavItem["label"] | "account"> = {
   settings: "settings",
   organization: "organization",
+  business: "business",
   users: "users",
   roles: "roles",
   audit: "auditLog",
   system: "system",
   account: "account",
   security: "security",
+  entries: "entries",
+  money: "money",
+  accounts: "accounts",
+  reports: "reports",
+  periods: "periods",
+  imports: "imports",
 };

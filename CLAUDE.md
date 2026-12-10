@@ -74,7 +74,8 @@ npm run audit:check               # dependency advisories (allowlist: security/a
 scripts/docker-build.sh           # images — dedicated siteledger Docker context only
 scripts/smoke-stack.sh            # full prod-stack smoke test — CI or dedicated context only
 ```
-Phase 1 adds `npm run verify:ledger` (reconciliation invariants).
+`npm run verify:ledger [-- <owner-url>]` checks the ledger reconciliation invariants (read-only; CI runs it after the integration tests).
+`npm run demo:seed` creates the labelled synthetic demo organization `demo-review` in the dev DB for manual review (idempotent; credentials only in `.secrets/demo.json`; see `docs/runbooks/demo-review.md`).
 
 ## Git
 - Remote: `origin` = https://github.com/jeetbhalu07/siteledger-erp (**private** — never make it public).

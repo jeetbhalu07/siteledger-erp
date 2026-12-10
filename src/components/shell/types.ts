@@ -1,6 +1,6 @@
 import type { NavItem } from "@/config/navigation";
 
-export type QuickAction = { key: "addUser"; href: string };
+export type QuickAction = { key: "addUser" | "moneyIn" | "moneyOut" | "transfer"; href: string };
 
 export type ShellData = {
   user: { name: string; email: string; totpEnabled: boolean };

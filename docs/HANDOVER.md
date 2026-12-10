@@ -4,6 +4,141 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-09 — Session 8: Phase 1 accounting screens (independent Phase 1 work complete)
+
+**Done** (branch `phase-1/accounting-engine`, depends on PR #2 `phase-0/signoff-docs`)
+- Screens, all reading figures from the metric registry and writing through `src/features/accounting/actions.ts` (`defineAction`):
+  - `/entries`: list, quick entry, detail, edit, approval, record, send back, cancel, undo with step-up;
+  - `/accounts`: tree, add/change, on/off, history;
+  - `/money`: ledger-derived balances, add account, statements;
+  - `/reports`: cash book, bank book, entry register, month status; advanced: trial balance, general ledger, journal register, opening check, reconciliation checks;
+  - `/periods`: lock, reopen with reason + step-up, history;
+  - `/imports` (advanced): sources, upload, typed rows, batch review, mapping, approve, archive.
+- Duplicate submits: `voucher.client_key` + unique index (migration `20261210090000_voucher_client_key`).
+- Routes:
+  - `/api/export/[report]` (CSV: permission, rate limit, audit, formula guard, BOM);
+  - `/api/imports/upload` (same-origin, limits, content sniffing).
+- Message namespaces `acct.*` and `imports.*` hold accounting terms and are advanced-only; the vocabulary test exempts them.
+- `npm run verify:ledger` (8 read-only invariants), also run in CI after the integration tests.
+- Tests:
+  - unit 49;
+  - integration 380 (new `phase1-accounting.test.ts`, +120 matrix rows);
+  - E2E: new `phase1-accounting.spec.ts` (5 journeys) on a synthetic "Demo Builders (test)" org seeded in `seed-e2e.ts`, which is activated with fixture policies only.
+- Docs: ADR-0032; doc 05/10/11; migration-foundation; test report; PROGRESS; `docs/PHASE-1-COMPLETION-REPORT.md` (includes the read-only storage audit).
+
+**Final verification (same session)**
+- CI run 48343274483 on `17a17b5`: secrets-scan, verify and images all green.
+- Integrity review: the table in the completion report §6. `verify:ledger` is read-only (`BEGIN READ ONLY`) and runs in CI.
+- Fixed:
+  - 768 px overflow on Phase 1 pages (`grid-cols-1` on page grids);
+  - breadcrumb "User details" on Phase 1 pages (`src/config/breadcrumbs.ts` + unit test).
+- Added:
+  - E2E tablet check (6 screens × gu-dark/en-light);
+  - quick-entry system timing (0.66–0.84 s; human time not measured, so the target is not claimed).
+- Demo for manual review: `npm run demo:seed` → `DEMO – Sample Builders (synthetic)` in the dev DB, with simulated values clearly labelled. Credentials are in `.secrets/demo.json` (one-time passwords, forced change + 2FA). Runbook: `docs/runbooks/demo-review.md`.
+
+**Not done / gated (unchanged)**
+- Gates G1/G2/G3/G4/G6 are closed. The contractor's organization stays undecided and must not be activated.
+- Templates are not CA-reviewed.
+- Not done: a manual accessibility pass, and an owner usability check of the quick-entry time.
+- Integration (2026-12-09, owner's written approval for PR #2 only):
+  - PR #2 was merged into `main` with a merge commit, `0239a1b`; `main` CI run 48351941218 is green.
+  - The Phase 1 PR is open: https://github.com/jeetbhalu07/siteledger-erp/pull/3, CI green (run 48354276287 on `667a7d9`).
+  - The owner has **not yet** approved merging PR #3 ("Not yet", 2026-12-10).
+- Phase 0 and Phase 1 owner acceptance are not recorded.
+
+**Next steps**
+1. Owner: review the screens on the demo (<http://localhost:3000>, `docs/runbooks/demo-review.md`) and the screenshots; time a few quick entries; proofread Gujarati; answer Q1–Q10 (`docs/phase-1-questionnaire-gu.md`).
+2. PR #3 (Phase 1 → `main`): keep CI green. Merge only after the owner's written approval.
+3. Phase 2 (sites, quick entry, Rojmel) only after Phase 1 approval.
+
+---
+
+## 2026-12-09 — Session 7: Business requirements update (undecided structure/GST, multiple owners, mixed sources)
+
+**Input** (owner, 2026-12-09):
+- legal structure unknown; multiple owners (count not confirmed); GST unknown; historical records from mixed sources;
+- earlier requirements unchanged.
+- Recorded in `docs/phase-1-decision-gate.md` §1a: Q2 and Q7 partially resolved, everything else unresolved. **No gate changed.**
+
+**Done** (branch `phase-1/accounting-engine`)
+- Migration `20261209160000_stakeholders_sources_undecided`:
+  - `UNDECIDED` business type; roles `TO_BE_CONFIRMED`/`OTHER`;
+  - stakeholder fields: contact, dates, linked user with same-org FK, ownership %, agreed capital, profit share, loss share, authorities, DRAFT/CONFIRMED;
+  - `import_source`; batch extraction method, review and archive state; row `source_ref` and warnings;
+  - DB checks: ranges, confirmed role, review before approval; triggers: no stakeholder delete, archived batches frozen.
+- Services:
+  - GST `{status: UNDECIDED}`;
+  - drafts before the structure is known, `confirmOwner`;
+  - the chart refuses an undecided type or GST and creates per-person accounts only for confirmed people;
+  - `OWNER_REIMBURSE` intent;
+  - owner-wise ledger metrics (`metrics/owners.ts`);
+  - import sources, `stageManual`, review / approve separation, cross-source duplicate warnings, archive, opening-vs-history overlap guard, strategy check.
+- UI:
+  - 9-step resumable wizard at `/settings/business` (Settings → Business setup, permission `business.setup`);
+  - shows done / to do / not decided yet / waiting for owner / waiting for CA / needed before switching on;
+  - en and gu, mobile and desktop, light and dark;
+  - screenshots in `docs/screenshots/phase-1/`.
+- Actions: `src/features/business/actions.ts` (13 actions via `defineAction`; CA approval and activation need step-up), plus matrix rows.
+- Docs:
+  - `docs/stakeholder-model.md`, `docs/migration-foundation.md`;
+  - ADR-0029/0030/0031;
+  - Phase 1 permission table in doc 11;
+  - `docs/testing/phase-1-test-report.md`.
+
+**Not done / gated**
+- Pages still missing:
+  - account list management;
+  - cash/bank balances;
+  - entries (money in/out/transfer forms, approvals);
+  - reports and CSV export;
+  - import upload/mapping/review;
+  - month lock/reopen.
+- Real values for Q1–Q10 are not set. The contractor's org must not be activated until Q1, Q2, Q3 and the CA approval exist.
+- Phase 0 owner acceptance is still not recorded. PR #2 is still open, so the Phase 1 PR is not opened.
+
+**Next steps**
+1. Entries pages (simple money in/out/transfer, drafts, approval queue, undo), reusing `src/modules/vouchers`.
+2. Account list and cash/bank pages; reports pages via the metric registry, plus CSV export.
+3. Import pages (sources → upload → mapping → row review → approve), keeping post disabled until G6.
+4. Month lock/reopen page; advanced-only message namespace for accounting terms.
+5. Phase 1 completion report.
+
+---
+
+## 2026-12-09 — Session 6: Phase 1 started (policy-neutral ledger core)
+
+**Done** (branch `phase-1/accounting-engine`, based on `phase-0/signoff-docs` / PR #2 so the docs don't conflict)
+- M1: `docs/phase-1-plan.md` (M1–M13 reconciled with the roadmap and ADRs) and `docs/phase-1-decision-gate.md` (C-1…C-7 matrix, gates G1–G6, 10 questions in simple Gujarati).
+- M4/M5:
+  - ledger core: `book`, `account`, `fiscal_year`, `accounting_period`, `journal_entry`, `journal_line`, `number_sequence`, with RLS, composite tenant FKs and DB guards (ADR-0028);
+  - engine `src/modules/ledger/service.ts`: `postEntry` (idempotent, gap-free numbering, locked-period check), `reverseEntry`, `createFiscalYear`, `setPeriodStatus` (audited);
+  - FY maths for any start month (`fiscal.ts`); `moneyString()` in `src/lib/money.ts`;
+  - `verify:db` checks the ledger tables and triggers;
+  - 14 new en/gu error messages.
+- Tests: unit 37 (+7), integration 129 (+21, scenarios A–K on synthetic test accounts). Lint + typecheck clean. E2E not re-run locally (no UI change); CI runs it.
+
+- Backend for M2/M3/M6/M7/M8/M9 (commit `3993e80`):
+  - migrations `20261209140000_business_setup_vouchers_imports` and `…140100_phase1_permissions` (14 new permissions; role grants);
+  - `src/modules/setup` (policy registry classifies settings; activation requires all steps plus the recorded CA approval of the chart, then locks hard settings);
+  - `src/modules/coa` (24 groups, draft templates per legal form marked DRAFT_PENDING_CA_REVIEW, provisioning creates no entries);
+  - `src/modules/cashbank`, `src/modules/vouchers` (intents, lifecycle, self-approval blocked), `src/modules/reports/metrics/ledger.ts`, `src/modules/imports` (fflate for XLSX; exceljs rejected by `audit:check`, unzipper HIGH advisory).
+  - Tests: unit 45, integration 151 (`tests/integration/phase1-setup.test.ts`, scenario L). verify:db 25 tables / 12 triggers.
+
+**Not done / gated**
+- No UI and no server actions for Phase 1 yet (M10/M11).
+- No CoA templates provisioned (G1).
+- Personal books blocked by a DB check until Phase 3.
+- Owner intents gated (G1/G3); tax accounts (G4); real opening balances (G6).
+- Phase 0 owner acceptance still pending (not recorded). PR #2 open, CI green.
+
+**Next steps**
+1. Server actions (`defineAction`, step-up for policy/activation/reverse/period/import approval) + authz matrix rows.
+2. Setup wizard UI (9 steps, resumable), then accounts, cash & bank, entries, reports, import and periods pages; advanced-only message namespace for accounting terms.
+3. E2E (en/gu, 360 px/desktop, light/dark) with screenshots; ADRs 0029–0032; completion report.
+
+---
+
 ## 2026-12-09 — Session 5: Phase 0 merged; sign-off documentation; Phase 1 questionnaire
 
 **Done**

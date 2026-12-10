@@ -17,6 +17,8 @@ const { createUserAction, updateMembershipAction, setMembershipActiveAction, res
 const { updateOrganizationAction, setOrganizationLogoAction } = await import("@/features/organization/actions");
 const { verifyAuditChainAction } = await import("@/features/audit/actions");
 const { setUiModeAction, switchOrganizationAction } = await import("@/features/account/actions");
+const biz = await import("@/features/business/actions");
+const acc = await import("@/features/accounting/actions");
 const { addMember, contextFor, createOrg, ownerDb } = await import("../support/fixtures");
 
 const ROLES = ["super_admin", "owner", "accountant", "site_supervisor", "data_entry", "read_only"] as const;
@@ -34,6 +36,41 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean
   { name: "set logo", allowed: ["super_admin", "owner"], call: () => setOrganizationLogoAction({ attachmentId: randomUUID() }) },
   { name: "verify audit chain", allowed: ["super_admin", "owner", "accountant"], call: () => verifyAuditChainAction({}) },
   { name: "advanced mode", allowed: ["super_admin", "owner", "accountant"], call: () => setUiModeAction({ mode: "advanced" }) },
+  // Phase 1 business setup (docs/09 permission matrix). Inputs keep the org undecided, so nothing financial happens.
+  { name: "business profile", allowed: ["super_admin", "owner"], call: () => biz.saveBusinessProfileAction({ legalName: "Matrix Business" }) },
+  { name: "business type", allowed: ["super_admin", "owner"], call: () => biz.setLegalStructureAction({ legalStructure: "UNDECIDED" }) },
+  { name: "save stakeholder", allowed: ["super_admin", "owner"], call: () => biz.saveStakeholderAction({ name: "Matrix Owner", role: "TO_BE_CONFIRMED" }) },
+  { name: "confirm stakeholder", allowed: ["super_admin", "owner"], call: () => biz.confirmStakeholderAction({ id: randomUUID() }) },
+  { name: "stakeholder on/off", allowed: ["super_admin", "owner"], call: () => biz.setStakeholderActiveAction({ id: randomUUID(), active: false }) },
+  { name: "GST status", allowed: ["super_admin", "owner"], call: () => biz.setGstStatusAction({ status: "UNDECIDED" }) },
+  { name: "year start month", allowed: ["super_admin", "owner", "accountant"], call: () => biz.setFyStartMonthAction({ month: 4 }) },
+  { name: "create year", allowed: ["super_admin", "owner", "accountant"], call: () => biz.createFiscalYearAction({ startYear: 2030 }) },
+  { name: "cash/bank account", allowed: ["super_admin", "owner", "accountant"], call: () => biz.createMoneyAccountAction({ kind: "CASH", name: "Matrix cash" }) },
+  { name: "create account list", allowed: ["super_admin", "owner", "accountant"], call: () => biz.provisionChartAction({ includeOptional: [] }) },
+  { name: "record CA approval", allowed: ["super_admin", "owner"], call: () => biz.recordChartApprovalAction({ approvedByName: "Matrix CA", approvedOn: "2026-04-01" }) },
+  { name: "register record source", allowed: ["super_admin", "owner", "accountant"], call: () => biz.registerSourceAction({ kind: "CSV", name: "Matrix source" }) },
+  { name: "switch on accounts", allowed: ["super_admin", "owner"], call: () => biz.activateAccountingAction({}) },
+  // Phase 1 accounting screens. Ids are random, so allowed roles reach the handler and get NOT_FOUND / VALIDATION.
+  { name: "save entry", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.saveEntryAction({ intent: "MONEY_IN", payload: {}, clientKey: randomUUID(), finish: false }) },
+  { name: "change draft", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.updateEntryAction({ id: randomUUID(), version: 1, payload: {}, finish: false }) },
+  { name: "send for approval", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.submitEntryAction({ id: randomUUID() }) },
+  { name: "approve entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.approveEntryAction({ id: randomUUID() }) },
+  { name: "return entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.returnEntryAction({ id: randomUUID(), reason: "Matrix check" }) },
+  { name: "cancel entry", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.cancelEntryAction({ id: randomUUID(), reason: "Matrix check" }) },
+  { name: "record entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.postEntryAction({ id: randomUUID() }) },
+  { name: "undo entry", allowed: ["super_admin", "owner", "accountant"], call: () => acc.reverseEntryAction({ id: randomUUID(), reason: "Matrix check", reversalDate: "2026-04-01" }) },
+  { name: "delete draft", allowed: ["super_admin", "owner", "accountant", "data_entry"], call: () => acc.deleteDraftAction({ id: randomUUID() }) },
+  { name: "save account", allowed: ["super_admin", "owner", "accountant"], call: () => acc.saveAccountAction({ id: randomUUID(), code: "M1", name: "Matrix account", nameGu: "", groupKey: "admin_overhead", parentId: "", description: "", isGroup: false }) },
+  { name: "account on/off", allowed: ["super_admin", "owner", "accountant"], call: () => acc.setAccountStatusAction({ id: randomUUID(), active: false }) },
+  { name: "lock month", allowed: ["super_admin", "owner", "accountant"], call: () => acc.lockPeriodAction({ periodId: randomUUID() }) },
+  { name: "reopen month", allowed: ["super_admin", "owner", "accountant"], call: () => acc.reopenPeriodAction({ periodId: randomUUID(), reason: "Matrix check" }) },
+  { name: "stage typed rows", allowed: ["super_admin", "owner", "accountant"], call: () => acc.stageManualAction({ sourceId: randomUUID(), kind: "HISTORICAL_TRANSACTIONS", extraction: "MANUAL_ENTRY", label: "Matrix rows", asOfDate: null, rows: [{ date: "2026-04-01" }] }) },
+  { name: "change columns", allowed: ["super_admin", "owner", "accountant"], call: () => acc.remapImportAction({ id: randomUUID(), mapping: {} }) },
+  { name: "mark rows checked", allowed: ["super_admin", "owner", "accountant"], call: () => acc.reviewImportAction({ id: randomUUID() }) },
+  { name: "approve batch", allowed: ["super_admin", "owner"], call: () => acc.approveImportAction({ id: randomUUID(), acknowledgePossibleDuplicates: false }) },
+  { name: "record batch", allowed: ["super_admin", "owner"], call: () => acc.commitImportAction({ id: randomUUID() }) },
+  { name: "cancel batch", allowed: ["super_admin", "owner", "accountant"], call: () => acc.cancelImportAction({ id: randomUUID() }) },
+  { name: "archive batch", allowed: ["super_admin", "owner", "accountant"], call: () => acc.archiveImportAction({ id: randomUUID(), reason: "Matrix check" }) },
 ];
 
 let orgId: string;
@@ -77,6 +114,8 @@ describe("authorization matrix", () => {
     expect(r).toMatchObject({ ok: false, error: { code: "STEP_UP_REQUIRED" } });
     current.ctx = { ...admin, auth: { ...admin.auth, stepUpAt: new Date(Date.now() - 11 * 60_000) } };
     expect(await resetPasswordAction({ membershipId: randomUUID() })).toMatchObject({ ok: false, error: { code: "STEP_UP_REQUIRED" } });
+    expect(await biz.activateAccountingAction({})).toMatchObject({ ok: false, error: { code: "STEP_UP_REQUIRED" } });
+    expect(await biz.recordChartApprovalAction({ approvedByName: "Matrix CA", approvedOn: "2026-04-01" })).toMatchObject({ ok: false, error: { code: "STEP_UP_REQUIRED" } });
   });
 
   it("blocks everything except account setup until the password is changed and 2FA is enrolled", async () => {
@@ -85,6 +124,16 @@ describe("authorization matrix", () => {
     expect(await verifyAuditChainAction({})).toMatchObject({ ok: false, error: { code: "PASSWORD_CHANGE_REQUIRED" } });
     current.ctx = { ...admin, mfaSetupRequired: true };
     expect(await verifyAuditChainAction({})).toMatchObject({ ok: false, error: { code: "MFA_SETUP_REQUIRED" } });
+  });
+
+  it("accepts blank optional fields exactly as the browser forms send them (null)", async () => {
+    current.ctx = contexts.get("owner")!;
+    const src = await biz.registerSourceAction({ kind: "EXCEL", name: "Blank fields", description: null, coversFrom: null, coversTo: null, custodian: null });
+    expect(src.ok).toBe(true);
+    const person = await biz.saveStakeholderAction({ name: "Blank Person", role: "TO_BE_CONFIRMED", nameGu: null, phone: null, email: null, ownershipPct: null, agreedCapital: null, linkedUserId: null });
+    expect(person.ok).toBe(true);
+    const profile = await biz.saveBusinessProfileAction({ legalName: "Blank Business", tradeName: null, pan: null, pincode: null, email: null });
+    expect(profile.ok).toBe(true);
   });
 
   it("validates input on the server", async () => {

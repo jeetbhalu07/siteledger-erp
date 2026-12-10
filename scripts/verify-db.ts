@@ -11,7 +11,13 @@ import { readdirSync } from "node:fs";
 import pg from "pg";
 import { assertSiteLedgerDatabaseUrl } from "../src/config/database-guard";
 
-const TENANT_TABLES = ["organization", "membership", "role", "role_permission", "membership_role", "site", "membership_site", "policy_setting", "attachment", "audit_log"];
+const TENANT_TABLES = ["organization", "membership", "role", "role_permission", "membership_role", "site", "membership_site", "policy_setting", "attachment", "audit_log",
+  "book", "account", "fiscal_year", "accounting_period", "journal_entry", "journal_line", "number_sequence",
+  "business_profile", "business_owner", "account_role_map", "bank_account", "voucher", "voucher_line", "import_batch", "import_row", "import_source"];
+// Ledger safeguards that must exist (migration 20261209120000_ledger_core).
+const LEDGER_TRIGGERS = ["journal_entry_guard", "journal_line_guard", "journal_entry_balanced", "journal_line_balanced",
+  "account_guard", "fiscal_year_guard", "accounting_period_guard",
+  "voucher_guard", "voucher_line_guard", "import_batch_guard", "account_role_map_guard", "bank_account_guard", "business_owner_guard"];
 
 async function main() {
   const args = process.argv.slice(2);
@@ -43,6 +49,14 @@ async function main() {
   );
   const p = priv.rows[0];
   check("app role cannot alter audit log, schema or bypass RLS", !p.upd && !p.del && !p.ins && !p.ddl && !p.bypass);
+
+  const trg = await c.query("SELECT tgname FROM pg_trigger WHERE tgname = ANY($1) AND tgenabled = 'O'", [LEDGER_TRIGGERS]);
+  const missingTrg = LEDGER_TRIGGERS.filter((t) => !trg.rows.find((r) => r.tgname === t));
+  const lp = (await c.query(
+    `SELECT has_table_privilege($1, 'journal_line', 'UPDATE') OR has_table_privilege($1, 'journal_line', 'DELETE')
+         OR has_table_privilege($1, 'journal_entry', 'DELETE') AS bad`, [appRole])).rows[0];
+  check("ledger guards enabled and posted rows protected", missingTrg.length === 0 && !lp.bad,
+    missingTrg.length ? `missing: ${missingTrg.join(", ")}` : lp.bad ? "app role can update/delete ledger rows" : `${LEDGER_TRIGGERS.length} triggers`);
 
   const tz = (await c.query("SELECT setting FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase, unnest(s.setconfig) setting WHERE d.datname = current_database()")).rows.map((r) => r.setting as string);
   check("database sessions use UTC", tz.includes("TimeZone=UTC") || tz.includes("timezone=UTC"), tz.join(", "));

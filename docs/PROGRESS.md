@@ -7,7 +7,7 @@ Last updated: 2026-12-09
 |------|------|--------|-----------|--------|---------|
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
 | 0 | Foundation | ✅ Technically complete — merged into `main` (PR #1, `89e6dc8`), CI green on `main` | — | phase-0/foundation (merged) | ⏳ Owner acceptance pending manual review |
-| 1 | Configuration & ledger core | ⏸ Not started — waiting for owner approval and questionnaire answers (`docs/phase-1-questionnaire-gu.md`) | C-1, C-4 (seed only) | — | — |
+| 1 | Configuration & ledger core | ✅ Technically complete 2026-12-09 (independent work) — real activation blocked by gates G1/G3/G4/G6 (`docs/PHASE-1-COMPLETION-REPORT.md`) | C-1, C-3, C-4, C-6 (activation only) | phase-1/accounting-engine — PR #3 open, CI green, merge awaiting owner approval | ⏳ Owner review; CA review of templates |
 | 2 | Sites, quick entry & Rojmel | ⏸ | C-7 (staging) | — | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
 | 4 | Labour | ⏸ | C-5 | — | — |
@@ -68,3 +68,23 @@ Legend: ✅ done · 🔄 in progress · ⏳ ready · ⏸ not started · ⛔ bloc
 - Security limitations: F-02 (inline `<script>` allowed by CSP, narrowed), F-04 + F-06 deferred to Phase 8, no branch protection (PR-only process, ADR-0027), no external pen test.
 - Deferred tasks: boundary lint plugin, `/dev/ui` gallery, `NumberSequence`, policy registry viewer, client-side image compression.
 - Business decisions C-1…C-7: all open (table above); collected via `docs/phase-1-questionnaire-gu.md`.
+
+## Phase 1 — Core accounting engine & configurable business setup
+Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
+- [x] M1 Baseline review and accounting decision gate (plan, matrix, 10 Gujarati questions)
+- [x] M2 Configurable business setup — backend + 9-step resumable wizard at `/settings/business` ("not decided yet" for business type and GST, draft stakeholders, CA-approval record, activation with step-up); E2E `phase1.spec.ts`. *Awaiting owner: real values (Q1–Q3)*
+- [x] M3 Chart of accounts — mechanism + `/accounts` (tree, search/filters, add/change, on/off, protected built-in and mapped accounts, history). *Real-org provisioning 🛑 G1; templates awaiting CA review*
+- [x] M4 Financial years and periods — engine + DB guards (lock/reopen audited); UI and permissions in M10/M11
+- [x] M5 Central journal and posting engine — `src/modules/ledger`, migrations `20261209120000_ledger_core` + `…120100_ledger_request_hash`, ADR-0028; 21 integration + 7 unit tests (scenarios A–K)
+- [x] M6 Voucher management — `/entries` (quick entry, drafts, approval, record, send back, cancel, undo with step-up, history, filters, advanced lines, duplicate-submit key). *Owner intents 🛑 G1/G3*
+- [x] M7 Cash and bank management — `/money` (ledger-derived balances as on a date, add account, statements, transfers; bank details only for `cashbank.manage`)
+- [x] M8 Opening balances and migration foundation — staging + `/imports` (upload with content sniffing, typed rows, mapping, row review, approve, archive, problems CSV). *Recording opening balances 🛑 G6*
+- [x] M9 Foundational financial reports — `/reports` (cash book, bank book, entry register, month status; advanced: trial balance, general ledger, journal register, opening check, reconciliation checks) + audited CSV export; `npm run verify:ledger` (also in CI)
+- [x] M10 Permissions and security review — 20 new actions in the authz matrix (267 tests); doc 11 table; site scope, step-up, export/upload hardening tested
+- [x] M11 UI/UX and localization review — en/gu parity, simple-mode vocabulary scan (`acct.*`/`imports.*` advanced-only), 360/1280 × light/dark screenshots, no horizontal overflow
+- [x] M12 Automated testing and CI verification — see `docs/testing/phase-1-test-report.md`
+- [x] M13 Documentation and Phase 1 completion report — `docs/PHASE-1-COMPLETION-REPORT.md`, ADR-0032
+- [x] Final verification — CI green (run 48343274483 on `17a17b5`), integrity review, tablet + quick-entry timing E2E, two UI bugs fixed (768 px overflow, breadcrumb label), synthetic demo org for manual review (`npm run demo:seed`)
+- [ ] **Owner acceptance** of Phase 1 after manual review — pending (nothing recorded)
+- [ ] CA review of chart templates — pending
+- [ ] Quick-entry 10–15 s target measured with a real user — pending (system time 0.66–0.84 s measured)
