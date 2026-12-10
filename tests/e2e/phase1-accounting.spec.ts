@@ -68,7 +68,7 @@ test("accountant records money in, money out and a transfer; balances and report
 
   // Money received.
   await page.goto("/en/entries/new?intent=MONEY_IN");
-  await page.getByLabel("Amount").fill("25000");
+  await page.getByLabel("Amount").filter({ visible: true }).fill("25000");
   await pick(page, "Received in", "Cash – office");
   await pick(page, "Received for", "Other income");
   await page.getByLabel(/From whom/u).fill("Test Client");
@@ -77,11 +77,11 @@ test("accountant records money in, money out and a transfer; balances and report
   await page.getByRole("button", { name: "Record" }).click();
   await expect(page.getByText("Entry recorded.")).toBeVisible();
   // The form is ready for the next entry; a second click cannot repeat the same entry (new form key).
-  await expect(page.getByLabel("Amount")).toHaveValue("");
+  await expect(page.getByLabel("Amount").filter({ visible: true })).toHaveValue("");
 
   // Money paid.
   await page.goto("/en/entries/new?intent=MONEY_OUT");
-  await page.getByLabel("Amount").fill("1200.50");
+  await page.getByLabel("Amount").filter({ visible: true }).fill("1200.50");
   if (!(await page.getByRole("combobox", { name: "Paid from" }).textContent())?.includes("Cash – office")) await pick(page, "Paid from", "Cash – office");
   await pick(page, "Paid for", "Site miscellaneous");
   await page.getByRole("button", { name: "Record" }).click();
@@ -89,7 +89,7 @@ test("accountant records money in, money out and a transfer; balances and report
 
   // Cash deposited in the bank.
   await page.goto("/en/entries/new?intent=TRANSFER");
-  await page.getByLabel("Amount").fill("10000");
+  await page.getByLabel("Amount").filter({ visible: true }).fill("10000");
   await pick(page, "From", "Cash – office");
   await pick(page, "To", "Demo Bank");
   await page.getByRole("button", { name: "Record" }).click();
@@ -247,7 +247,7 @@ test("data-entry user: simple view, drafts only, no reports, no accounting words
   await page.goto("/en/entries/new?intent=MONEY_OUT");
   await expect(page.getByText(/You can save drafts/u)).toBeVisible();
   await expect(page.getByRole("button", { name: "Record" })).toHaveCount(0);
-  await page.getByLabel("Amount").fill("350");
+  await page.getByLabel("Amount").filter({ visible: true }).fill("350");
   await pick(page, "Paid from", "Cash – office");
   await pick(page, "Paid for", "Site miscellaneous");
   expect(await page.locator("main").innerText()).not.toMatch(BANNED);
