@@ -59,6 +59,14 @@ Running two suites at once corrupts both: one drops the tables the other is usin
 - Separate databases per suite were considered. They would need new database names, guards and grants in `scripts/lib-env.sh` and CI; sequential execution was chosen as the smaller, safer change.
 - **Rule:** run `npm run test:integration`, `npm run test:e2e` and `npm run db:test:reset` one after another.
 
+### Verification discipline (permanent, 2026-12-10)
+Added after a commit was pushed while a local E2E run had failed (the shell pipeline reported `grep`'s exit code, not the test's).
+- Scripts and chained verification commands use `set -euo pipefail`; each verification's own exit code is checked explicitly (not a pipe's last command).
+- Never commit or push after a failed verification. Fix, then rerun the failing suite and the full sequence.
+- Never weaken, skip or delete assertions to obtain green CI; never disable tests or security scans; never lower the Trivy HIGH/CRITICAL gate or the audit allowlist rules.
+- E2E retries stay bounded; waits are condition-based (`expect(...)` on a visible state), never fixed sleeps. TOTP codes are remembered per user across spec files (`tests/e2e/helpers.ts`), so a second sign-in waits for the next code step instead of replaying one.
+- Keep the advisory-lock safeguard; never run destructive resets concurrently.
+
 ## 6. CI pipeline (GitHub Actions)
 `lint (eslint, boundaries, no-float-money rule) → typecheck → unit → integration (Postgres service) → build → e2e smoke (docker compose) → Trivy image scan`. Merge blocked on failure. Nightly: full E2E, perf, backup-restore drill on staging.
 

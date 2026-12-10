@@ -91,7 +91,8 @@ export async function contextFor(orgId: string, userId: string, opts: { stepUp?:
 }
 
 /** A 1x1 PNG. */
+/** A valid 1×1 PNG (correct chunk lengths and CRCs; uploads now parse PNG chunks to remove metadata). */
 export const PNG_1PX = Buffer.from(
-  "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cf000000020001e221bc330000000049454e44ae426082",
+  "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c6360000200000500017a5eab3f0000000049454e44ae426082",
   "hex",
 );

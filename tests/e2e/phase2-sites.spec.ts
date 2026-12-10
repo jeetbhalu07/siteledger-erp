@@ -10,7 +10,7 @@ import { creds, freshTotp, signIn, typeOtp } from "./helpers";
 const OUT = "docs/screenshots/phase-2";
 const BANNED = /\b(debit|credit|journal|ledger|voucher|Dr|Cr)\b/iu;
 const PNG_1PX = Buffer.from(
-  "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cf000000020001e221bc330000000049454e44ae426082",
+  "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c6360000200000500017a5eab3f0000000049454e44ae426082",
   "hex",
 );
 test.describe.configure({ mode: "serial" });

@@ -21,10 +21,11 @@ async function Content({ locale }: { locale: Locale }) {
   const ctx = await requirePageContext(locale);
   const items = visibleNav(SETTINGS_NAV, ctx.auth.permissions, ctx.uiMode);
   if (!items.length) notFound();
-  const t = await getTranslations();
+  // Namespaced translators: the root key union is too large for TypeScript to check a computed key against.
+  const [t, tn] = await Promise.all([getTranslations("settings"), getTranslations("nav")]);
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("settings.title")} />
+      <PageHeader title={t("title")} />
       <div className="grid gap-3 sm:grid-cols-2">
         {items.map((item) => {
           const Icon = NAV_ICONS[item.icon];
@@ -38,8 +39,8 @@ async function Content({ locale }: { locale: Locale }) {
                 <Icon className="size-5" aria-hidden />
               </span>
               <span className="grid min-w-0 flex-1">
-                <span className="font-medium">{t(`nav.${item.label}`)}</span>
-                {item.description ? <span className="text-sm text-muted-foreground">{t(`settings.${item.description}`)}</span> : null}
+                <span className="font-medium">{tn(item.label)}</span>
+                {item.description ? <span className="text-sm text-muted-foreground">{t(item.description)}</span> : null}
               </span>
               <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
             </Link>

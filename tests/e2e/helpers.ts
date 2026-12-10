@@ -49,24 +49,25 @@ export function totpNow(secret: string, offsetSteps = 0) {
 /** Codes already used in earlier runs against the same database (E2E_REUSE_DB) are rejected as replays. */
 const TOTP_STATE = ".secrets/e2e-totp-last.json";
 
-function lastCodeOnDisk(key: string): string | undefined {
+function codesOnDisk(): Record<string, string> {
   try {
-    return (JSON.parse(readFileSync(TOTP_STATE, "utf8")) as Record<string, string>)[key];
+    return JSON.parse(readFileSync(TOTP_STATE, "utf8")) as Record<string, string>;
   } catch {
-    return undefined;
+    return {};
   }
 }
 
 export async function freshTotp(page: Page, secret: string, lastUsed: { code?: string }) {
   const key = createHash("sha256").update(secret).digest("hex").slice(0, 16);
-  const previous = lastUsed.code ?? lastCodeOnDisk(key);
+  // Per-secret memory across spec files: two specs may sign the same user in within one 30-second step.
+  const previous = codesOnDisk()[key] ?? lastUsed.code;
   let code = totpNow(secret);
   while (code === previous) {
     await page.waitForTimeout(1000);
     code = totpNow(secret);
   }
   lastUsed.code = code;
-  writeFileSync(TOTP_STATE, JSON.stringify({ [key]: code }), { mode: 0o600 });
+  writeFileSync(TOTP_STATE, JSON.stringify({ ...codesOnDisk(), [key]: code }), { mode: 0o600 });
   return code;
 }
 

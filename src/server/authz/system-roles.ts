@@ -28,7 +28,7 @@ export const SYSTEM_ROLES: readonly SystemRoleTemplate[] = [
   },
   {
     key: "accountant", name: "Accountant", nameGu: "એકાઉન્ટન્ટ", requiresMfa: true, allSites: true,
-    permissions: ["users.read", "roles.read", "audit.read", "files.upload", "files.read", "ui.advanced", ...ACCOUNTANT_LEDGER, "site.read", "party.read", "party.manage", "category.manage", "budget.read", "budget.manage"],
+    permissions: ["users.read", "roles.read", "audit.read", "files.upload", "files.read", "ui.advanced", ...ACCOUNTANT_LEDGER, "site.read", "party.read", "party.manage", "category.manage", "budget.read", "budget.manage", "recurring.manage"],
   },
   { key: "site_supervisor", name: "Site Supervisor", nameGu: "સાઇટ સુપરવાઇઝર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read", "site.read", "site.progress", "party.read", "voucher.read", "voucher.create"] },
   { key: "data_entry", name: "Data Entry Operator", nameGu: "ડેટા એન્ટ્રી ઓપરેટર", requiresMfa: false, allSites: false, permissions: ["files.upload", "files.read", "voucher.read", "voucher.create", "site.read", "party.read", "party.manage"] },

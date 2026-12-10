@@ -95,7 +95,7 @@ model RateLimitBucket {
 /// Operational runs: backups, restore tests, audit-chain verification, cleanups.
 model OpsRun {
   id         String    @id @default(uuid(7)) @db.Uuid
-  kind       String // BACKUP | RESTORE_TEST | AUDIT_VERIFY | CLEANUP
+  kind       String // BACKUP | RESTORE_TEST | AUDIT_VERIFY | CLEANUP | RECURRING_DRAFTS
   status     String // RUNNING | SUCCESS | FAILED
   startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
   finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
@@ -140,6 +140,8 @@ model Organization {
   parties       Party[]
   costHeads     CostHead[]
   categories    EntryCategory[]
+  approvalRules ApprovalRule[]
+  recurringTemplates RecurringTemplate[]
 
   @@map("organization")
 }
@@ -282,6 +284,8 @@ model Site {
   progress      SiteProgress[]
   changeOrders  SiteChangeOrder[]
   statusChanges SiteStatusChange[]
+  approvalRules ApprovalRule[]
+  recurringTemplates RecurringTemplate[]
   vouchers      Voucher[]
   budgets       SiteBudgetRevision[]
 
@@ -480,6 +484,8 @@ model Attachment {
   ownerType      String?   @map("owner_type")
   ownerId        String?   @map("owner_id")
   uploadedById   String    @map("uploaded_by_id") @db.Uuid
+  /// Phase 2 (P2-M6): when a photo was taken, from its EXIF (camera local time, "YYYY-MM-DDTHH:MM:SS"). All other metadata is removed.
+  takenAt        String?   @map("taken_at")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
 
@@ -941,6 +947,10 @@ model Voucher {
   siteId          String?       @map("site_id") @db.Uuid
   /// Provenance of a repeated entry. Nothing else (status, approval, key) is copied.
   repeatOfId      String?       @map("repeat_of_id") @db.Uuid
+  /// Phase 2 (P2-M7): hash of the entry's money details when it was approved. Recording re-checks it (stale approval guard).
+  approvedFingerprint String?   @map("approved_fingerprint")
+  /// Recurring template that generated this draft (provenance only; a generated entry is an ordinary draft).
+  recurringTemplateId String?   @map("recurring_template_id") @db.Uuid
 
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   category      EntryCategory? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
@@ -952,6 +962,8 @@ model Voucher {
   journalEntry  JournalEntry?  @relation("VoucherEntry", fields: [organizationId, journalEntryId], references: [organizationId, id], onDelete: Restrict)
   reversalEntry JournalEntry?  @relation("VoucherReversal", fields: [organizationId, reversalEntryId], references: [organizationId, id], onDelete: Restrict)
   lines         VoucherLine[]
+  recurringTemplate RecurringTemplate? @relation(fields: [organizationId, recurringTemplateId], references: [organizationId, id], onDelete: Restrict)
+  occurrence    RecurringOccurrence?
 
   @@unique([organizationId, id])
   @@unique([organizationId, journalEntryId])
@@ -1203,6 +1215,7 @@ model EntryCategory {
   account      Account      @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Restrict)
   costHead     CostHead?    @relation(fields: [organizationId, costHeadId], references: [organizationId, id], onDelete: Restrict)
   vouchers     Voucher[]
+  approvalRules ApprovalRule[]
 
   @@unique([organizationId, direction, nameKey])
   @@unique([organizationId, id])
@@ -1252,4 +1265,100 @@ model SiteBudgetLine {
 
   @@unique([organizationId, revisionId, costHeadId])
   @@map("site_budget_line")
+}
+
+// ───────────────────────── Phase 2 PR 3: approval rules and recurring drafts ─────────────────────────
+
+/// An approval rule (P2-M7). An entry needs approval when the organization policy says so or when any active rule
+/// matches it. Every condition that is set must match (amount at or above, kind, category, site). Values come from the
+/// owner; none are seeded. Rules are never deleted: they are switched off.
+model ApprovalRule {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  organizationId  String         @map("organization_id") @db.Uuid
+  name            String
+  intent          String?
+  minAmount       Decimal?       @map("min_amount") @db.Decimal(18, 2)
+  categoryId      String?        @map("category_id") @db.Uuid
+  siteId          String?        @map("site_id") @db.Uuid
+  /// A bill or receipt must be attached before the entry can be sent, approved or recorded.
+  requireDocument Boolean        @default(false) @map("require_document")
+  isActive        Boolean        @default(true) @map("is_active")
+  createdById     String         @map("created_by_id") @db.Uuid
+  version         Int            @default(1)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category     EntryCategory? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
+  site         Site?          @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, isActive])
+  @@map("approval_rule")
+}
+
+enum RecurringFrequency {
+  MONTHLY
+  WEEKLY
+}
+
+enum RecurringStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+/// A recurring expense (or receipt) template (P2-M7). The worker turns each due date into a **draft** entry prepared by
+/// the template's creator; nothing is approved or recorded automatically.
+model RecurringTemplate {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  name           String
+  intent         String
+  /// Quick-entry payload without the date (amount, category, site, party, payment mode, money account, note).
+  payload        Json
+  siteId         String?            @map("site_id") @db.Uuid
+  frequency      RecurringFrequency
+  /// MONTHLY: day of the month (1–31; a shorter month uses its last day). WEEKLY: 0 = Sunday … 6 = Saturday.
+  dayOfMonth     Int?               @map("day_of_month")
+  weekday        Int?
+  startDate      DateTime           @map("start_date") @db.Date
+  endDate        DateTime?          @map("end_date") @db.Date
+  nextRunDate    DateTime?          @map("next_run_date") @db.Date
+  status         RecurringStatus    @default(ACTIVE)
+  createdById    String             @map("created_by_id") @db.Uuid
+  version        Int                @default(1)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  site         Site?                 @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+  occurrences  RecurringOccurrence[]
+  vouchers     Voucher[]
+
+  @@unique([organizationId, id])
+  @@index([status, nextRunDate])
+  @@map("recurring_template")
+}
+
+/// One scheduled date of a template. Unique per template and date: a date is turned into at most one draft, whatever
+/// the number of workers, retries or restarts.
+model RecurringOccurrence {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  templateId     String            @map("template_id") @db.Uuid
+  occurrenceDate DateTime          @map("occurrence_date") @db.Date
+  voucherId      String?           @map("voucher_id") @db.Uuid
+  /// CREATED (draft made) or FAILED (with the reason; nothing was created).
+  status         String
+  error          String?
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  template RecurringTemplate @relation(fields: [organizationId, templateId], references: [organizationId, id], onDelete: Restrict)
+  /// ON DELETE SET NULL (voucher_id) in SQL: a deleted draft keeps its occurrence, so the date is not generated again.
+  voucher  Voucher?          @relation(fields: [organizationId, voucherId], references: [organizationId, id], onDelete: SetNull)
+
+  @@unique([templateId, occurrenceDate])
+  @@unique([organizationId, voucherId])
+  @@map("recurring_occurrence")
 }

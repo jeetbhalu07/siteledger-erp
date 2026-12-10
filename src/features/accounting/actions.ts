@@ -6,11 +6,12 @@ import { assertSiteAccess, authorize } from "@/server/authz/authorize";
 import type { Actor } from "@/modules/ledger/service";
 import { setPeriodStatus } from "@/modules/ledger/service";
 import {
-  approvalRequired, approveVoucher, cancelVoucher, createDraft, deleteDraft, findPossibleDuplicates, finishVoucher, lockClientKey, postVoucher, returnToDraft, reverseVoucher,
+  approveVoucher, voucherApprovalNeeds, cancelVoucher, createDraft, deleteDraft, findPossibleDuplicates, finishVoucher, lockClientKey, postVoucher, returnToDraft, reverseVoucher,
   submitVoucher, updateDraft,
 } from "@/modules/vouchers/service";
 import { saveAccount, setAccountStatus } from "@/modules/coa/service";
 import { approveImport, archiveImport, cancelImport, commitImport, remapImport, reviewImport, stageManual } from "@/modules/imports/service";
+import { linkEntryDocuments } from "@/modules/attachments/service";
 import { assertVoucherInScope, payloadSiteIds } from "./scope";
 import {
   accountSchema, accountStatusSchema, approveImportSchema, archiveImportSchema, batchIdSchema, entryIdSchema, entryReasonSchema, entryReverseSchema,
@@ -32,7 +33,7 @@ function checkSites(ctx: ActionContext, payload: Record<string, unknown>) {
 async function finish(ctx: ActionContext, id: string) {
   // Recording needs voucher.post; sending for approval needs only voucher.create. finishVoucher picks per policy.
   const a = actor(ctx);
-  if (!(await approvalRequired(ctx.tx, a.orgId))) authorize(ctx.auth, "voucher.post");
+  if (!(await voucherApprovalNeeds(ctx.tx, a.orgId, id)).required) authorize(ctx.auth, "voucher.post");
   return finishVoucher(ctx.tx, a, id);
 }
 
@@ -67,6 +68,8 @@ export const saveQuickEntryAction = defineAction({ schema: quickEntrySchema, per
     }
   }
   const v = await createDraft(ctx.tx, actor(ctx), { intent: input.intent, payload: input.payload, clientKey: input.clientKey, ...opts });
+  // A retried submit finds its entry already made (and its photos already linked).
+  if (!known && input.attachmentIds.length) await linkEntryDocuments(ctx.tx, actor(ctx), { voucherId: v.id, attachmentIds: input.attachmentIds });
   const status = input.finish && v.status === "DRAFT" ? await finish(ctx, v.id) : v.status;
   done();
   return { status, id: v.id, matches: [] as Duplicate[] };

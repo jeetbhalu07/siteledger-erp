@@ -86,6 +86,8 @@
 - Approval limits per user; segregation: a user can't approve their own entry.
 - Owner-personal data (drawings, personal register) restricted to Owner/Super Admin.
 
+Package 3 (2026-12-10, ADR-0039): entry documents (`entry-document`) are readable only by users who can see the entry (or the uploader while unlinked); every download is audited (`file.download`). All image uploads have location/camera metadata removed server-side and malformed images are refused. Permissions `approval.rules.manage` (owner, super admin) and `recurring.manage` (owner, accountant, super admin). Approval: never by the creator or submitter (app + DB CHECK); stale approvals are refused at recording.
+
 ## 4. Audit
 - `AuditLog` row for every mutation, login/logout/failure, export, permission change, close/reopen — with before/after JSON diff, IP, request id.
 - DB grants: app role cannot UPDATE/DELETE `audit_log`. Optional hash-chain (`prevHash`) for tamper evidence.

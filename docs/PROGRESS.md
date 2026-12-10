@@ -8,7 +8,7 @@ Last updated: 2026-12-10
 | — | Planning & architecture | ✅ Done (v2) — conditionally approved | — | main | Owner conditional approval 2026-12-08 |
 | 0 | Foundation | ✅ Technically complete — merged into `main` (PR #1, `89e6dc8`), CI green on `main` | — | phase-0/foundation (merged) | ⏳ Owner acceptance pending manual review |
 | 1 | Configuration & ledger core | ✅ Technically complete 2026-12-09 (independent work) — real activation blocked by gates G1/G3/G4/G6 (`docs/PHASE-1-COMPLETION-REPORT.md`) | C-1, C-3, C-4, C-6 (activation only) | phase-1/accounting-engine — merged into `main` (PR #3, `b84d493`, owner-approved merge) | ⏳ Owner review; CA review of templates |
-| 2 | Sites, quick entry & Rojmel | 🔄 In progress — PR 1 merged via PR #5 (`e0f3109`); PR 2 (categories, budgets, quick entry v2) merged via PR #6 (`792506a`, 2026-12-10, owner approval in writing; main CI run 48526387099 green); FU-1 open as PR #7 | C-7 (staging only); real use also needs G1/G4 + activation | phase-2/parties-sites | — |
+| 2 | Sites, quick entry & Rojmel | 🔄 In progress — PR 1 merged via PR #5 (`e0f3109`); PR 2 (categories, budgets, quick entry v2) merged via PR #6 (`792506a`, 2026-12-10, owner approval in writing; main CI run 48526387099 green); FU-1 fixed and merged via PR #7 (`3de03e5`, main CI run 48591391837 green); Package 3 (documents, approvals, recurring drafts) on `phase-2/attachments-approvals`, PR open, not merged | C-7 (staging only); real use also needs G1/G4 + activation | phase-2/parties-sites | — |
 | 3 | Owners | ⏸ | C-3 | — | — |
 | 4 | Labour | ⏸ | C-5 | — | — |
 | 5 | Vendors, contractors & materials | ⏸ | — | — | — |
@@ -90,7 +90,7 @@ Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [ ] Quick-entry 10–15 s target measured with a real user — pending (system time 0.66–0.84 s measured)
 
 ## Tracked follow-ups
-- [x] **FU-1 — Gujarati party-name duplicate key** (found in PR 2, fixed on `phase-2/fu-1-party-name-key`, 2026-12-10). `partyNameKey` now keeps vowel signs (`\p{M}`), like `categoryNameKey`. Stored keys are recomputed with `npm run db:party-keys` (dry run; `-- --apply` to write; idempotent; only `party.name_key` changes). Dev: 0 parties, nothing to change. Regression tests: unit (formerly `it.fails`) and integration (matras not duplicates; recompute updates only stale keys).
+- [x] **FU-1 — Gujarati party-name duplicate key** — **RESOLVED**: merged via PR #7 (merge commit `3de03e5`, 2026-12-10, owner approval in writing; post-merge main CI run 48591391837 green: unit 77, integration 570, E2E 30, 0 expected failures). Found in PR 2, fixed on `phase-2/fu-1-party-name-key`. The recompute script stays dry-run by default; `--apply` is never run on real business data without the owner's authorization. `partyNameKey` now keeps vowel signs (`\p{M}`), like `categoryNameKey`. Stored keys are recomputed with `npm run db:party-keys` (dry run; `-- --apply` to write; idempotent; only `party.name_key` changes). Dev: 0 parties, nothing to change. Regression tests: unit (formerly `it.fails`) and integration (matras not duplicates; recompute updates only stale keys).
 - [x] Test-database safeguard: one suite at a time on `siteledger_test` (advisory lock; docs/12 §5, CLAUDE.md) — PR 2.
 
 ## Phase 2 — Sites, quick entry & Rojmel
@@ -100,14 +100,14 @@ Plan: `docs/phase-2-plan.md` · ADRs 0033–0037 · Staging proposal (C-7): `doc
 - [x] P2-M3 Sites — `/sites` (site-scoped list, search, status filter; full site record; status lifecycle with history and reasons; CLOSED unreachable; milestones; progress history; change orders as records; photos and documents with site-scoped access; code locked once used)
 - [x] P2-M4 Cost heads, categories, budgets (PR 2) — `/settings/categories` (categories and cost heads; search, filters, order, on/off; starter list added only on request, as DRAFT, mapped through account roles; approval by `category.approve`; mapping locked once used, also by DB trigger; transfers, owner money and contract revenue refused); `/sites/[id]/budget` (original + revisions with reason and date, prepare → send → approve/send back, never by the preparer (app + DB CHECK), frozen once decided (DB trigger), spent from recorded entries via the metric registry, warning levels only after the owner sets them — 80/100 % shown as suggestions)
 - [x] P2-M5 Quick entry v2 (PR 2) — `/entries/quick` (money paid/received, transfer; large category buttons, recent first; site default when one site; payment-mode chips; party; date; note; draft or record per approval policy; same-day duplicate warning; repeat as a fresh draft with its own key and no approval copied; supervisors get `voucher.read/create` for drafts). Machine time 0.18 s at 360 px (E2E); the human 10–15 s target is **not** verified
-- [ ] P2-M6 Attachments for entries, compression (PR 3)
-- [ ] P2-M7 Approvals and recurring drafts (PR 3)
+- [x] P2-M6 Entry documents (Package 3) — bill/receipt photo first in quick entry, camera or file, previews, upload progress and retry; client compression (≤ 2000 px / ≈ 500 KB, orientation kept, PDFs and small photos unchanged); server removes EXIF/GPS/XMP/IPTC from every image upload and refuses malformed files; JPEG/PNG/WebP/PDF ≤ 10 MB, ≤ 20 per entry; encrypted; readable only within the entry's scope; downloads audited; removable only while a draft (DB trigger) — ADR-0039
+- [x] P2-M7 Approvals and recurring drafts (Package 3) — `/settings/approvals` rules (kind, minimum amount, category, site, bill required; none seeded — owner's values); `/approvals` queue (approve, reject with reason shown to the preparer; never own entries — app + DB CHECK); approval never records; changes after approval need a new approval (fingerprint + DB freeze); `/entries/recurring` monthly/weekly templates that make **drafts only** via the worker (daily 05:15 IST) or "make due drafts now"; one draft per date (unique occurrence, locked template), pause/resume/end, failures recorded — ADR-0039
 - [ ] P2-M8 Rojmel day view and day close (PR 4)
 - [ ] P2-M9 Supervisor cash (PR 4)
 - [ ] P2-M10 Offline drafts (PR 5)
 - [ ] P2-M11 Site overview v1 and dashboard (PR 6)
 - [ ] P2-M12 Reports (PR 6)
-- [~] P2-M13 Permissions — PR 1 (12 actions) + PR 2 (13 actions) in the matrix × 6 roles; continues per PR
+- [~] P2-M13 Permissions — PR 1 (12 actions) + PR 2 (13 actions) + Package 3 (7 actions) in the matrix × 6 roles; continues per PR
 - [~] P2-M14 UI/UX — PR 1 and PR 2 screens at 360/768/1280, en/gu, light/dark (`docs/screenshots/phase-2/`); native Gujarati proofread, manual accessibility review and moderated timing pending
 - [ ] P2-M15 Staging — ⏸ C-7 deferred by the owner (₹0, no deployment). Proposal and read-only VPS audit checklist ready (`docs/staging-proposal.md`). Pending until C-7 is approved:
   - [ ] staging provisioning

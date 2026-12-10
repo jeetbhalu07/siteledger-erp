@@ -12,7 +12,7 @@ import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { ReasonDialog } from "@/components/app/reason-dialog";
 import { Button } from "@/components/ui/button";
 
-type Entry = { id: string; status: string; createdById: string; editable: boolean; needsApproval: boolean; canFinish: boolean };
+type Entry = { id: string; status: string; createdById: string; submittedById: string | null; editable: boolean; needsApproval: boolean; canFinish: boolean };
 type Perms = { create: boolean; approve: boolean; post: boolean; reverse: boolean };
 
 /** The next steps an entry allows, shown only when the user may take them (the server checks again). */
@@ -28,7 +28,7 @@ export function EntryActions({ entry, perms, userId, today }: { entry: Entry; pe
     if ((r as { ok: boolean }).ok) (after ?? (() => router.refresh()))();
   };
   const disabled = pending || busy;
-  const own = entry.createdById === userId;
+  const own = entry.createdById === userId || entry.submittedById === userId;
   const s = entry.status;
   const buttons: React.ReactNode[] = [];
 

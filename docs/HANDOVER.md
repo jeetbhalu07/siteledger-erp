@@ -4,6 +4,33 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-10 — Session 12: PR #7 merged (FU-1 resolved); Package 3 — entry documents, approval rules, recurring drafts
+
+**Merge record**
+- PR #7 (FU-1) verified (head `53c9eaa`, CLEAN, 6/6 checks green, 9 files) and merged with a merge commit **`3de03e5`** on the owner's written approval. Post-merge `main` CI [run 48591391837](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48591391837) **success**: unit 77, integration 570, E2E 30 (677), 0 expected failures; migrations; no leaks; audit OK. Branch kept.
+- **FU-1 RESOLVED.** Regression tests and `scripts/recompute-party-name-keys.ts` (dry run by default) kept; `--apply` is not run on real business data without the owner's authorization. E2E dropdown and visible-field fixes kept.
+
+**Done (branch `phase-2/attachments-approvals`, from `3de03e5`)**
+- Migration `20261212120000_phase2_attachments_approvals_recurring`: `approval_rule`, `recurring_template`, `recurring_occurrence`; voucher `approved_fingerprint`, `recurring_template_id`; attachment `taken_at`; RLS; no-delete triggers; CHECKs incl. `voucher_approval_sod` (import batches exempt); triggers `voucher_approval_freeze`, `attachment_entry_guard`; `recurring_due()` for the worker; permissions `approval.rules.manage`, `recurring.manage`.
+- P2-M6: `src/server/files/metadata.ts` (EXIF/GPS/XMP/IPTC removal for JPEG/PNG/WebP, orientation and capture time kept, malformed refused); purpose `entry-document`; `src/modules/attachments`; `DocumentPicker` (camera/file, client compression, progress, retry); quick entry photo-first; entry detail "Bills and receipts"; downloads audited and scoped to the entry.
+- P2-M7: `src/modules/approvals` (rules, matching, fingerprint); voucher service: per-entry approval need, bill requirement, SoD, stale-approval refusal; `/approvals`, `/settings/approvals`; `src/modules/recurring` + worker job `recurring-drafts` (daily 05:15 IST) and `/entries/recurring` — drafts only.
+- ADR-0039; docs 05, 10, 11, 12 (verification discipline), 15 (#12 note), PROGRESS, phase-2-plan D16–D20; CLAUDE.md fail-fast rule.
+- Fixed while testing: the shared `PNG_1PX` test fixture was a malformed PNG (IDAT length overran) — replaced by a valid one, with a regression test that the broken one is refused; the picker dropped the file extension of unchanged photos; E2E TOTP memory was single-entry on disk, so a second spec could replay the same user's code within one 30 s step — now per user (waits for the next step).
+
+**Tests** (run one after another; advisory lock kept)
+- Unit 85 (+8), integration 629 (+17 service tests, +42 matrix rows for 7 actions × 6 roles), E2E 35 (+5 `phase2c-documents-approvals.spec.ts`). `verify:db`, `verify:ledger`, `audit:check` pass. Screenshots 30–40 in `docs/screenshots/phase-2/`; older screenshots restored unchanged.
+
+**Status**
+- Contractor organization still financially inactive; G1, G3, G4, G6, N9 unchanged. No approval rules or recurring templates exist for it. Synthetic rules/amounts are test data only; technical approval is not owner acceptance or CA approval.
+- Outstanding: native Gujarati proofreading (new strings too), manual accessibility review, human quick-entry timing, owner acceptance, CA review; C-7-dependent items.
+
+**Next steps**
+1. Owner: review the Package 3 PR and approve its merge (not merged).
+2. Owner decisions when ready: approval rules (amounts, categories, sites, bill requirement) and recurring templates.
+3. Package 4 (Rojmel day view/close, supervisor cash) only after written authorization.
+
+---
+
 ## 2026-12-10 — Session 11b: FU-1 fixed (separate PR)
 
 **Done**

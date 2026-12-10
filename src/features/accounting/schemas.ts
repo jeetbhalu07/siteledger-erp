@@ -27,6 +27,8 @@ export const quickEntrySchema = z.object({
   clientKey: z.uuid(),
   finish: z.boolean(),
   confirmDuplicate: z.boolean(),
+  /** Bill/receipt photos uploaded first (photo-first entry); linked to the new entry in the same transaction. */
+  attachmentIds: z.array(z.uuid()).max(20).default([]),
 });
 
 export const entryUpdateSchema = z.object({

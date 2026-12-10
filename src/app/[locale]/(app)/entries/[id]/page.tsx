@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatBusinessDate, formatDateTime } from "@/lib/dates";
 import { EntryActions } from "./entry-actions";
+import { EntryDocuments } from "./entry-documents";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/entries/[id]">): Promise<Metadata> {
   const { locale } = await params;
@@ -61,6 +62,9 @@ async function Content({ locale, id }: { locale: Locale; id: string }) {
             <Amount value={v.amount} className="text-3xl font-semibold" />
             <StatusBadge tone={ENTRY_TONE[v.status]}>{t(`status_${v.status}`)}</StatusBadge>
           </div>
+          {v.returnReason ? (
+            <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">{t("returnedWithReason", { reason: v.returnReason })}</p>
+          ) : null}
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             {details.filter(([, value]) => value).map(([label, value]) => (
               <div key={label} className="grid gap-0.5">
@@ -70,10 +74,24 @@ async function Content({ locale, id }: { locale: Locale; id: string }) {
             ))}
           </dl>
           <EntryActions
-            entry={{ id: v.id, status: v.status, createdById: v.createdById, editable: v.editableIntent, needsApproval: v.needsApproval, canFinish: v.activated && v.intentEnabled }}
+            entry={{ id: v.id, status: v.status, createdById: v.createdById, submittedById: v.submittedById, editable: v.editableIntent, needsApproval: v.needsApproval, canFinish: v.activated && v.intentEnabled }}
             perms={perms} userId={ctx.auth.userId} today={today()}
           />
+          {v.needsApproval && ["DRAFT", "PENDING_APPROVAL"].includes(v.status) ? (
+            <div className="grid gap-1 text-sm text-muted-foreground">
+              <p>{v.byPolicy ? t("approvalAll") : t("approvalBecause", { rules: v.approvalRules.join(", ") })}</p>
+              {v.requireDocument && !v.documents.length ? <p className="font-medium text-foreground">{t("approvalNeedsDocument")}</p> : null}
+            </div>
+          ) : null}
           {v.status === "DRAFT" && !(v.activated && v.intentEnabled) ? <p className="text-sm text-muted-foreground">{v.activated ? t(`blocked_${v.intentReason ?? "voucher_gate_closed"}` as never) : t("draftOnlyNotActive")}</p> : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">{t("documents")}</CardTitle></CardHeader>
+        <CardContent>
+          <EntryDocuments entryId={v.id} documents={v.documents}
+            canAdd={perms.create && !["CANCELLED", "REVERSED"].includes(v.status)} canRemove={perms.create && v.status === "DRAFT"} />
         </CardContent>
       </Card>
 
@@ -109,7 +127,7 @@ async function Content({ locale, id }: { locale: Locale; id: string }) {
           <ol className="grid gap-3">
             {v.history.map((h, i) => (
               <li key={i} className="grid gap-0.5 border-l-2 pl-3">
-                <span className="text-sm font-medium">{t(`event_${h.action.replace("voucher.", "")}` as never)}</span>
+                <span className="text-sm font-medium">{t(`event_${h.action.replace("voucher.", "")}` as never)}{h.fileName ? ` · ${h.fileName}` : ""}</span>
                 <span className="text-xs text-muted-foreground">{[h.by, formatDateTime(h.at)].filter(Boolean).join(" · ")}</span>
                 {h.reason ? <span className="text-sm">{h.reason}</span> : null}
               </li>

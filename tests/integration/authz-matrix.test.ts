@@ -23,6 +23,9 @@ const par = await import("@/features/parties/actions");
 const sit = await import("@/features/sites/actions");
 const cat = await import("@/features/categories/actions");
 const bud = await import("@/features/budgets/actions");
+const att = await import("@/features/attachments/actions");
+const apr = await import("@/features/approvals/actions");
+const rec = await import("@/features/recurring/actions");
 const { addMember, contextFor, createOrg, ownerDb } = await import("../support/fixtures");
 
 const ROLES = ["super_admin", "owner", "accountant", "site_supervisor", "data_entry", "read_only"] as const;
@@ -102,6 +105,14 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean
   { name: "take back budget", allowed: ["super_admin", "owner", "accountant"], call: () => bud.withdrawBudgetAction({ id: randomUUID() }) },
   { name: "decide budget", allowed: ["super_admin", "owner"], call: () => bud.decideBudgetAction({ id: randomUUID(), approve: true }) },
   { name: "budget warning levels", allowed: ["super_admin", "owner"], call: () => bud.setBudgetThresholdsAction({ warnPct: 80, overPct: 100 }) },
+  // Phase 2 Package 3: documents, approval rules, recurring entries. Random ids: allowed roles get NOT_FOUND / VALIDATION.
+  { name: "attach document", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => att.linkEntryDocumentsAction({ voucherId: randomUUID(), attachmentIds: [randomUUID()] }) },
+  { name: "remove document", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => att.removeEntryDocumentAction({ voucherId: randomUUID(), attachmentId: randomUUID(), reason: "Matrix check" }) },
+  { name: "save approval rule", allowed: ["super_admin", "owner"], call: () => apr.saveApprovalRuleAction({ id: randomUUID(), version: 1, name: "Matrix rule", requireDocument: false }) },
+  { name: "approval rule on/off", allowed: ["super_admin", "owner"], call: () => apr.setApprovalRuleActiveAction({ id: randomUUID(), version: 1, active: false }) },
+  { name: "save recurring entry", allowed: ["super_admin", "owner", "accountant"], call: () => rec.saveRecurringTemplateAction({ id: randomUUID(), version: 1, name: "Matrix rent", intent: "MONEY_OUT", payload: { amount: "10", categoryId: randomUUID(), paymentMode: "CASH", moneyAccountId: randomUUID() }, frequency: "MONTHLY", dayOfMonth: 1, weekday: null, startDate: "2026-04-01" }) },
+  { name: "recurring pause/resume", allowed: ["super_admin", "owner", "accountant"], call: () => rec.setRecurringStatusAction({ id: randomUUID(), version: 1, status: "PAUSED" }) },
+  { name: "make recurring drafts", allowed: ["super_admin", "owner", "accountant"], call: () => rec.runRecurringNowAction({ id: randomUUID() }) },
 ];
 
 let orgId: string;

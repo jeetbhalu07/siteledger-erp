@@ -2,16 +2,17 @@ import { getRequestContext } from "@/server/auth/session";
 import { AppError } from "@/server/authz/errors";
 import { readFile } from "@/server/files/service";
 import { logger } from "@/server/logger";
+import { requestInfoFrom } from "@/server/security/request-info";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
-export async function GET(_request: Request, { params }: RouteContext<"/api/files/[id]">) {
+export async function GET(request: Request, { params }: RouteContext<"/api/files/[id]">) {
   const { id } = await params;
   try {
     if (!UUID.test(id)) throw new AppError("NOT_FOUND");
     const ctx = await getRequestContext();
     if (!ctx) throw new AppError("UNAUTHENTICATED");
-    const file = await readFile(ctx.auth, id);
+    const file = await readFile(ctx.auth, id, requestInfoFrom(request.headers));
     const inline = file.mime.startsWith("image/");
     return new Response(new Uint8Array(file.bytes), {
       headers: {
