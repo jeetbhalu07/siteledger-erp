@@ -8,7 +8,8 @@ import { Client } from "pg";
  * lock on siteledger_test for its whole run. A second suite fails at once with a clear message instead of resetting
  * the database under the first. The lock lives in the database, so it covers every process on any machine that uses
  * this database, and it is released automatically when the holding process exits or dies (no stale lock files).
- * `scripts/db/reset-test-db.sh` refuses to reset while another session holds it (see TEST_DB_LOCK_SQL_KEY).
+ * `scripts/db/reset-test-db.sh` holds the same lock for its whole run (via scripts/db/with-test-lock.ts when started
+ * on its own), so another suite cannot start between its check and its reset.
  */
 export const TEST_DB_LOCK_NAME = "siteledger-test-suite";
 const APP_PREFIX = "siteledger-test-lock";
@@ -22,7 +23,9 @@ export async function acquireTestDbLock(suite: string): Promise<() => Promise<vo
   if (!got.rows[0]?.ok) {
     const holder = await client.query<{ application_name: string; backend_start: Date }>(
       `SELECT a.application_name, a.backend_start FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
-       WHERE l.locktype = 'advisory' AND l.granted AND l.objid = (hashtextextended($1, 0) & 4294967295)::oid LIMIT 1`,
+       WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 1
+         AND l.classid = ((hashtextextended($1, 0) >> 32) & 4294967295)::oid
+         AND l.objid = (hashtextextended($1, 0) & 4294967295)::oid LIMIT 1`,
       [TEST_DB_LOCK_NAME],
     );
     await client.end();
