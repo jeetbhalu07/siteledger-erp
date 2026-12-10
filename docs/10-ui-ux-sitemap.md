@@ -41,6 +41,13 @@ Mode is a per-user preference; the permission `ui.advanced` decides whether the 
 > - A per-form key prevents double submits. After saving, the form clears for the next entry and keeps the date and the money account.
 > - Category chips, the site default, the offline queue, photo capture and the undo toast are Phase 2 (Rojmel/quick entry).
 > - The 10–15 s target has **not** been measured with real users yet (see §6).
+>
+> **Phase 2 PR 2 as built (2026-12-10).** `/entries/quick?kind=OUT|IN|TRANSFER` (the "+" sheet opens it).
+> - Required: amount (focused), category (large buttons, recently used first, 8 shown + "more"), payment mode chip (Cash/Bank/UPI/Cheque/Other) with the matching cash/bank account, and the site when the category needs one (pre-chosen when the user has one site).
+> - Optional: party, note; the date defaults to today. No new required fields beyond doc 10's flow.
+> - "Record"/"Send for approval"/"Save draft" follow permissions and the approval policy; unapproved categories save drafts only.
+> - Same-day duplicates (amount, site, party, category) ask before saving. "My recent entries" offers Repeat, which opens a new draft dated today.
+> - Not yet: offline queue (PR 5), photo capture (PR 3), undo toast. Machine time 0.18 s in E2E; the human target is unverified.
 
 ### One-click attendance
 Site → date (today) → list of yesterday's workers, all pre-marked Present → tap a worker to cycle Present → Half → Absent; long-press for OT hours → **Save**. Running total of workers and today's labour cost shown. "Add worker" quick-register inline. Conflict badge if a worker is already marked at another site today.

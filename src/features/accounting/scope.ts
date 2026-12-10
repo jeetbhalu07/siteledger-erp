@@ -10,7 +10,8 @@ import { AppError } from "@/server/authz/errors";
  */
 export function voucherScope(auth: Pick<AuthContext, "allSites" | "siteIds" | "userId">): Prisma.VoucherWhereInput {
   if (auth.allSites) return {};
-  return { OR: [{ createdById: auth.userId }, { lines: { some: { siteId: { in: [...auth.siteIds] } } } }] };
+  const sites = [...auth.siteIds];
+  return { OR: [{ createdById: auth.userId }, { siteId: { in: sites } }, { lines: { some: { siteId: { in: sites } } } }] };
 }
 
 /** Throws NOT_FOUND (never FORBIDDEN, so ids are not confirmed) when the entry is outside the user's scope. */

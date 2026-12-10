@@ -34,6 +34,11 @@ export const PERMISSIONS = {
   "site.progress": { group: "sites" },
   "party.read": { group: "parties" },
   "party.manage": { group: "parties" },
+  "category.manage": { group: "categories" },
+  "category.approve": { group: "categories" },
+  "budget.read": { group: "budgets" },
+  "budget.manage": { group: "budgets" },
+  "budget.approve": { group: "budgets" },
 } as const satisfies Record<string, { group: string }>;
 
 export type Permission = keyof typeof PERMISSIONS;

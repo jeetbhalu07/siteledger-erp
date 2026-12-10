@@ -14,12 +14,14 @@ import { assertSiteLedgerDatabaseUrl } from "../src/config/database-guard";
 const TENANT_TABLES = ["organization", "membership", "role", "role_permission", "membership_role", "site", "membership_site", "policy_setting", "attachment", "audit_log",
   "book", "account", "fiscal_year", "accounting_period", "journal_entry", "journal_line", "number_sequence",
   "business_profile", "business_owner", "account_role_map", "bank_account", "voucher", "voucher_line", "import_batch", "import_row", "import_source",
-  "party", "site_milestone", "site_progress", "site_change_order", "site_status_change"];
+  "party", "site_milestone", "site_progress", "site_change_order", "site_status_change",
+  "cost_head", "entry_category", "site_budget_revision", "site_budget_line"];
 // Ledger safeguards that must exist (migration 20261209120000_ledger_core).
 const LEDGER_TRIGGERS = ["journal_entry_guard", "journal_line_guard", "journal_entry_balanced", "journal_line_balanced",
   "account_guard", "fiscal_year_guard", "accounting_period_guard",
   "voucher_guard", "voucher_line_guard", "import_batch_guard", "account_role_map_guard", "bank_account_guard", "business_owner_guard",
-  "party_guard", "site_guard", "site_progress_guard", "site_status_change_guard", "site_status_guard"];
+  "party_guard", "site_guard", "site_progress_guard", "site_status_change_guard", "site_status_guard",
+  "cost_head_guard", "entry_category_guard", "entry_category_mapping", "site_budget_revision_guard", "site_budget_revision_freeze", "site_budget_line_guard"];
 
 async function main() {
   const args = process.argv.slice(2);

@@ -400,6 +400,13 @@ model BackupRun { id String @id @default(cuid()); kind String /* BASE WAL_CHECK 
 - Site progress, cost estimates and optional WIP adjustments; UX tables; backup run log.
 - `Company.settings` JSON removed in favour of validated `PolicySetting`.
 
+## Phase 2 PR 2 implementation note (2026-12-10)
+Migration `20261211120000_phase2_categories_budgets`:
+- `cost_head` (code unique per org, kind, sort, active), `entry_category` (direction IN/OUT, account, optional cost head, `source_role`, `requires_site`, `restricted`, status DRAFT/APPROVED with approver), `site_budget_revision`, `site_budget_line` — RLS `tenant_isolation`, no DELETE/TRUNCATE grants (lines: no TRUNCATE).
+- `voucher` gains `category_id`, `party_id`, `payment_mode`, `site_id`, `repeat_of_id` (composite FKs within the organization; indexes on site/date and category).
+- Triggers: `entry_category_mapping`, `site_budget_revision_freeze`, `site_budget_line_guard`, and the `keep_master_record` guards. CHECKs: approved category has approver, budget SoD, non-negative amounts.
+- `site_supervisor` gains `voucher.read`, `voucher.create`.
+
 ## DB-level safeguards (raw SQL migrations)
 1. `journal_line` CHECK: non-negative, exactly one side non-zero.
 2. Deferred constraint trigger `trg_entry_balanced`: per `entry_id`, `SUM(debit) = SUM(credit)` and ≥ 2 lines.

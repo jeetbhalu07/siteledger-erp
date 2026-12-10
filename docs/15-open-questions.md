@@ -28,7 +28,7 @@ Version 2 (2026-12-08). Each of the original 23 questions is classified:
 | 16 | Owner personal expenses | ✅ Confirmed | Every owner rupee tracked; personal spending goes to an optional owner personal book, isolated from business books | — |
 | 17 | Scale | ⚙️ Safe default | Sized for 15 users, 10 active sites and 300 workers; scales vertically | — |
 | 18 | Connectivity / offline | ⚙️ Safe default → **in MVP** | Offline drafts and an idempotent sync queue for quick entries and attendance | Phase 2 |
-| 19 | Hosting | 🛑 Critical (operational, not accounting) | See C-7 | Before staging (Phase 2) |
+| 19 | Hosting | 🛑 Critical (operational, not accounting) — **deferred by owner 2026-12-10** | See C-7 | Before staging (Phase 2) |
 | 20 | Domain and email | ⚙️ Safe default | Admin password reset; SMTP optional | Phase 10 |
 | 21 | WhatsApp / SMS notifications | ⚙️ Safe default | In-app only; WhatsApp on the backlog | — |
 | 22 | Gujarati digits | ⚙️ Safe default | Latin digits by default; per-user toggle | — |
@@ -67,6 +67,13 @@ Go-live date (preferably the start of a month or FY); which running sites to mig
 
 ### C-7. Hosting — needed before the staging environment (Phase 2)
 Indian VPS, AWS Mumbai, or an office machine? Who holds the server and backup encryption keys? Domain name?
+
+**Status (2026-12-10): DEFERRED BY OWNER.** Hosting expenditure authorized: INR 0. Deployment authorization: NONE. Independent development continues.
+- Nothing is purchased, provisioned, connected to or deployed: no VPS, domain, DNS change, cloud resource, paid storage or external database.
+- Hosting-dependent work stays pending (`docs/PROGRESS.md` P2-M15): staging provisioning, public/staging HTTPS, offline sync on real devices, supervisor phone tests at sites, staging backup/restore drills, external monitoring, deployment-specific security validation.
+- Deployment readiness is kept: environment config, CI-built images, migrations, backup docs, storage abstraction, HTTPS compatibility, secure sessions, tenant isolation, health checks.
+- Raise C-7 again **only** when: real-device HTTPS testing becomes necessary; staging acceptance testing is ready; hosting is the only remaining blocker; or the owner asks. Do not ask during unrelated development.
+- The existing VPS may be assessed later only with the owner's approval, using the read-only checklist in `docs/staging-proposal.md`.
 
 ## New items raised in the architecture review (classified)
 | # | Item | Class | Default |

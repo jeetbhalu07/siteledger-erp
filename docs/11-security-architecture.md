@@ -44,7 +44,7 @@
 | `period.manage` | Year start month, create year, lock/reopen months | ✔ | ✔ | ✔ | — | — | — |
 | `cashbank.manage` | Cash and bank accounts | ✔ | ✔ | ✔ | — | — | — |
 | `coa.read` / `coa.manage` | Account list view / create list, add or edit accounts | ✔ | ✔ | ✔ | — | — | — |
-| `voucher.read` / `voucher.create` | Entries: view / draft | ✔ | ✔ | ✔ | — | ✔ | — |
+| `voucher.read` / `voucher.create` | Entries: view / draft (supervisors: their sites only, drafts; PR 2) | ✔ | ✔ | ✔ | ✔ | ✔ | — |
 | `voucher.approve` / `voucher.post` / `voucher.reverse` | Entries: approve (never your own) / save / undo | ✔ | ✔ | ✔ | — | — | — |
 | `import.run` | Register record sources, upload, map, validate, review | ✔ | ✔ | ✔ | — | — | — |
 | `import.approve` | Approve and post an import | ✔ | ✔ | — | — | — | — |
@@ -53,6 +53,11 @@
 | `site.create` / `site.manage` | Add sites / change site record, status, change orders, documents, remove files | ✔ | ✔ | — | — | — | — |
 | `site.progress` | Record progress, milestones and photos (assigned sites) | ✔ | ✔ | — | ✔ | — | — |
 | `party.read` / `party.manage` | Parties: view (PAN/bank masked) / add, change, make inactive (full PAN/bank) | ✔ | ✔ | ✔ | read | ✔ | read |
+| `category.manage` | Categories and cost heads: add, change, order, on/off, starter list (PR 2) | ✔ | ✔ | ✔ | — | — | — |
+| `category.approve` | Approve a category's mapping (where its money goes) | ✔ | ✔ | — | — | — | — |
+| `budget.read` / `budget.manage` | Site budgets: view / prepare, send, take back (PR 2) | ✔ | ✔ | ✔ | — | — | — |
+| `budget.approve` | Approve or send back a budget (never your own) | ✔ | ✔ | — | — | — | — |
+| `business.setup` (budget levels) | Set budget warning levels (owner decision N4) | ✔ | ✔ | — | — | — | — |
 
   \* needs a recent password + 2FA confirmation (step-up). Pages a user may not open render "not found".
 

@@ -49,6 +49,16 @@ A scripted "life of a site" fixture (contract → advances → purchases → att
 - Factories (`tests/factories`) per model.
 - Each integration test runs in a transaction rolled back, or a fresh schema per worker.
 
+### Shared test database: one suite at a time (2026-12-10)
+Local development and CI use one test database, `siteledger_test`, rebuilt from migrations at the start of the integration suite and of the E2E suite.
+Running two suites at once corrupts both: one drops the tables the other is using. This happened once in Phase 2 PR 2, when an integration run started during an E2E run.
+- **Safeguard:** each suite's global setup takes a PostgreSQL session-level advisory lock (`pg_try_advisory_lock(hashtextextended('siteledger-test-suite', 0))`) on `siteledger_test`. It holds the lock until the suite ends; Vitest and Playwright global teardown release it (`tests/support/test-db-lock.ts`).
+- A second suite fails immediately, naming the holder (`application_name` `siteledger-test-lock:<suite>:<pid>`). It does not touch the database.
+- `scripts/db/reset-test-db.sh` refuses to reset while another session holds the lock. Only the suite that holds the lock may reset (it sets `SITELEDGER_TEST_LOCK_HELD=1` for its own child processes).
+- The lock is released automatically when the holding process exits or crashes, so there are no stale lock files.
+- Separate databases per suite were considered. They would need new database names, guards and grants in `scripts/lib-env.sh` and CI; sequential execution was chosen as the smaller, safer change.
+- **Rule:** run `npm run test:integration`, `npm run test:e2e` and `npm run db:test:reset` one after another.
+
 ## 6. CI pipeline (GitHub Actions)
 `lint (eslint, boundaries, no-float-money rule) → typecheck → unit → integration (Postgres service) → build → e2e smoke (docker compose) → Trivy image scan`. Merge blocked on failure. Nightly: full E2E, perf, backup-restore drill on staging.
 

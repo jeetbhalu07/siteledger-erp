@@ -17,3 +17,11 @@ Status: Accepted (2026-12-10, Phase 2).
 
 ## Consequences
 - The organization's chart and the CA approval (gate G1) are still needed before anything is recorded for the real contractor. Categories can be prepared before that.
+
+## Implementation notes (PR 2, 2026-12-10)
+- The starter list is offered on `/settings/categories` instead of a wizard step (plan §9 D8). Starters are 15 categories and 7 cost heads; each maps to a template role and is created as DRAFT.
+- Accounts a category may not use: cash/bank (that is a transfer), owner funding (owner entries, G1/G3), construction revenue (bills only). Money in never maps to an expense, money out never to income, and a cost head fits only an expense (`categoryAccountProblem`).
+- DB enforcement: `entry_category_mapping` trigger blocks changing the account or cost head once a POSTED/REVERSED entry uses the category, and blocks an approved category whose mapping changes in place; `entry_category_approved` CHECK requires the approver and time; no DELETE grant (turn off instead).
+- Restricted ("office only") categories are offered only to users who see all sites.
+- Entries keep `category_id`, `party_id`, `payment_mode` and `site_id` on the voucher; recording re-checks that the category is APPROVED and active and that its account is on a line.
+

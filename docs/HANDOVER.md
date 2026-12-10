@@ -4,6 +4,34 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-10 — Session 11: PR #5 merged; C-7 deferred; PR 2 categories, budgets and quick entry v2
+
+**Done**
+- PR #5 (Phase 2 PR 1, parties and sites) verified (head `1c6f838`, CLEAN, 6/6 green, gitleaks clean, contractor org 0 entries / not activated) and merged with a merge commit **`e0f3109`** on the owner's written authorization. `main` CI [run 48504379606](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48504379606) green. Branch kept.
+- **C-7 DEFERRED BY OWNER**: ₹0 hosting, no deployment authorized; recorded in PROGRESS, doc 15, phase-2-plan §3, staging-proposal (with a read-only VPS resource-audit checklist — not run, no server contacted).
+- PR 2 on `phase-2/categories-budgets-entry` (P2-M4, P2-M5):
+  - migration `20261211120000_phase2_categories_budgets` (cost_head, entry_category, site_budget_revision, site_budget_line; voucher quick fields; triggers; CHECKs; grants);
+  - `src/modules/categories`, `src/modules/budgets`, `src/modules/reports/metrics/sites.ts`; actions/queries in `src/features/{categories,budgets}`, `src/features/accounting/quick.ts` + `saveQuickEntryAction`;
+  - pages `/settings/categories`, `/sites/[id]/budget`, `/entries/quick`; "+" quick actions open quick entry;
+  - permissions `category.manage/approve`, `budget.read/manage/approve`; supervisors `voucher.read/create`;
+  - policy `budget.warningThresholds` (OWNER_DECISION, not set);
+  - ADR-0034 implementation notes, ADR-0038 (budgets); plan §9 D8–D15; docs 05, 10, 11.
+- Fixed while testing: `categoryNameKey` dropped Gujarati vowel signs (now kept); a supervisor concurrency race on the same client key (key locked before the duplicate check); budget version labels.
+- Tests: unit 77 (76 passing + 1 expected failure `it.fails` tracking FU-1; +16), integration 568 (+19 suite, +78 matrix rows), E2E 30 (+5 `phase2b-quick-budget.spec.ts`), all run one after another (advisory-lock safeguard). Quick-entry machine time 176 ms at 360 px (`docs/screenshots/phase-2/quick-entry-machine-timing.json`) — **not** the human 10–15 s target.
+
+**Status**
+- Real contractor organization still financially inactive; G1, G3, G4, G6 and N9 unchanged. Synthetic orgs only for posting tests.
+- **Tracked follow-up FU-1 (open):** `partyNameKey` (PR 1) also drops Gujarati vowel signs, so duplicate-party warnings can be over-broad (non-unique index; no data loss). Fix = keep combining marks + recompute `party.name_key`. Recorded in PROGRESS "Tracked follow-ups"; regression test `it.fails` in `tests/unit/phase2-categories.test.ts`.
+- Test-database safeguard added: integration and E2E suites hold an advisory lock on `siteledger_test`; a concurrent suite or reset is refused (CLAUDE.md, docs/12). Added after an integration run reset the database under a running E2E run (that E2E run was discarded and rerun alone).
+- Outstanding: native Gujarati proofread, manual accessibility review, human quick-entry timing, owner acceptance, CA review; all C-7-dependent items.
+
+**Next steps**
+1. Owner: review PR 2 and approve its merge (not merged).
+2. FU-1: fix the Gujarati party-name key (small PR, with key recompute).
+3. PR 3: attachments for entries (compression, EXIF strip) and approvals/recurring drafts (P2-M6, P2-M7).
+
+---
+
 ## 2026-12-10 — Session 10: Phase 2 started — PR 1 parties and sites
 
 **Done**

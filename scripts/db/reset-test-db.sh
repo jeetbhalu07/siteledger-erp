@@ -12,6 +12,17 @@ assert_siteledger_db "$URL" siteledger_test; assert_siteledger_db "$APP_URL_DB" 
 assert_local_db "$URL"
 confirm_destructive "This drops and rebuilds every table in" siteledger_test
 
+# One suite at a time (tests/support/test-db-lock.ts): refuse to reset while a running test suite holds the lock,
+# unless this reset was started by that suite itself.
+if [[ "${SITELEDGER_TEST_LOCK_HELD:-}" != "1" ]]; then
+  holder=$(psql "$URL" -XAtq -c "SELECT a.application_name FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+    WHERE l.locktype = 'advisory' AND l.granted AND l.objid = (hashtextextended('siteledger-test-suite', 0) & 4294967295)::oid LIMIT 1")
+  if [[ -n "$holder" ]]; then
+    echo "Refusing: siteledger_test is in use by a running test suite ($holder). Run test suites one after another." >&2
+    exit 1
+  fi
+fi
+
 psql "$URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 DROP SCHEMA IF EXISTS pgboss CASCADE;
 DROP SCHEMA public CASCADE;

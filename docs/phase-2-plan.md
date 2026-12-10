@@ -26,7 +26,7 @@ Binding sources:
 | Integration with the accounting engine | 1 | **In.** Quick entries stay voucher intents and post only through `src/modules/ledger` (ADR-0028). New intents are policy-gated |
 | Gujarati/English mobile-first UI | all | **In.** 360 px first; Simple vocabulary scan; en/gu parity |
 | Parties, categories, recurring, approvals, supervisor imprest, duplicate guard, recent/favourites | 2 | **In** (roadmap items not listed in the request) |
-| Staging environment | 2 | **Blocked by C-7** (§3) |
+| Staging environment | 2 | **C-7 deferred by the owner (2026-12-10): ₹0, no deployment** (§3) |
 
 ## 1. Architecture decisions to record (ADRs, before coding)
 1. **ADR-0033: Rojmel entry = voucher.** doc 05 sketches a separate `RojmelEntry`. Phase 1 already has the `Voucher` source document with intents, a lifecycle, approval, `clientKey` and site lines. Proposal:
@@ -66,12 +66,14 @@ Binding sources:
 | P2-M12 | Reports | Daily Rojmel report; monthly site money summary; monthly category summary; print/PDF/Excel; audit on export | `/reports/*`, `src/lib/xlsx`, PDF renderer |
 | P2-M13 | Permissions and security review | Matrix rows for every new action; site-scope tests for queries, files, reports and the offline sync endpoint | `tests/integration/authz-matrix.test.ts` |
 | P2-M14 | UI/UX, localization, usability | 360/768/1280 × en/gu × light/dark screenshots; vocabulary scan; Gujarati proofread (owner); **moderated quick-entry timing** | E2E, docs |
-| P2-M15 | Staging environment | Per doc 14 §3 **once C-7 is decided**: host, domain, TLS, backups and keys, CI deploy on approval | blocked |
+| P2-M15 | Staging environment | Per doc 14 §3 **once C-7 is decided**: host, domain, TLS, backups and keys, CI deploy on approval | deferred (C-7 deferred by owner) |
 | P2-M16 | Tests, docs, completion report | Test report, HANDOVER, PROGRESS, PHASE-2 report | docs |
 
 Order: M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8 → M9 → M10 → M11 → M12. M13 and M14 run throughout, M15 when C-7 is decided, M16 at the end.
 
 ## 3. Dependencies on C-7 (hosting) — explicit list
+
+> **C-7 status (2026-12-10): DEFERRED BY OWNER.** Hosting expenditure authorized: INR 0. Deployment authorization: NONE. Independent development continues; offline behaviour is developed and tested locally (localhost counts as a secure context), without weakening browser security. The tasks marked "Yes" below stay pending. C-7 is raised again only on a trigger listed in doc 15 C-7.
 
 | Task | Depends on C-7? | Why / what can be done without it |
 |---|---|---|
@@ -176,3 +178,11 @@ Where the owner's Phase 2 authorization brief (2026-12-10) and this plan differ,
 | D5 | Site contract amount | Recorded on the site, labelled "not money received or earned"; **hidden from supervisors** (shown only with `site.manage` or `reports.finance.read`) | Contract value is commercial information; it is not revenue (doc 08 §4 rule 6) |
 | D6 | Party "tax details where applicable" | GSTIN (format check, unique per organization) and PAN (encrypted) recorded as given; nothing about GST is assumed or posted | C-4 (GST status) is open |
 | D7 | Site photo compression | Site photos are accepted up to 8 MB without client-side compression in PR 1 | Compression, EXIF strip and camera-first capture are P2-M6 (PR 3) and will apply to site photos too |
+| D8 | Starter categories in the setup wizard (ADR-0034) | The starter list is offered on `/settings/categories` ("Add starter list"), not as a wizard step | The wizard is a Phase 1 gate flow; categories can be prepared any time, and nothing is created until the user picks |
+| D9 | Duplicate-entry warning window N5 (10 minutes) | The quick-entry warning compares the same business date, amount, site, party and category/account. No time window is used | N5 is an owner decision; a same-day comparison needs no constant. Becomes a policy when N5 is decided |
+| D10 | Supervisors record cash spending (quick entry) | Supervisors get `voucher.read` and `voucher.create` (their own sites only). They save drafts; recording follows `voucher.post` and the approval policy | Needed for site quick entry; no posting right is added |
+| D11 | Budget approval workflow | Never by the person who prepared it (app check + DB CHECK). A sole owner who prepares a budget needs a second approver (another owner or super admin) | Segregation of duties, same as entry approvals |
+| D12 | Client receipts category | "Advance from client" maps to the CLIENT_ADVANCE role; the site is kept on the entry (`voucher.site_id`), not on the advance line. No revenue category exists | Contract revenue comes only from bills (doc 08 §4 rule 6) |
+| D13 | Restricted categories | `restricted` = office only: offered only to users who see all sites | Simple rule; no extra permission needed |
+| D14 | Budget warning thresholds (N4) | Policy `budget.warningThresholds` (OWNER_DECISION). Until it is set, no warning is shown; 80 %/100 % are displayed as suggestions only | Brief: suggestions are not activated without approval |
+| D15 | Repeat a recent entry | Only finished (recorded or waiting for approval) entries can be repeated; a repeat is a new draft dated today with its own key, `repeat_of_id` for provenance, and no approval copied | Drafts are edited, not repeated |
