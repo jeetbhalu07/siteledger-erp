@@ -4,6 +4,19 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-10 — Session 11b: FU-1 fixed (separate PR)
+
+**Done**
+- `partyNameKey` keeps Gujarati vowel signs (matras), so names differing only by matras no longer trigger the duplicate-party warning. Spacing, case, punctuation and "Shree/M/s" prefixes are still ignored.
+- `scripts/recompute-party-name-keys.ts` (`npm run db:party-keys`, dry run by default, `--apply` writes) recomputes stored keys. It is idempotent and touches only `party.name_key`. Dev has 0 parties, so there was nothing to apply.
+- Tests: the former `it.fails` is a normal unit test; 2 integration tests (duplicate rule with Gujarati names; recompute updates only stale keys and a second run finds none).
+- Branch `phase-2/fu-1-party-name-key`, cut from `phase-2/categories-budgets-entry` (PR #6). Its PR shows PR #6's commits until #6 is merged.
+
+**Next steps**
+1. Owner: review and approve PR #6, then the FU-1 PR (not merged). After deployment of real data, run `npm run db:party-keys -- --apply` once (only if parties exist).
+
+---
+
 ## 2026-12-10 — Session 11: PR #5 merged; C-7 deferred; PR 2 categories, budgets and quick entry v2
 
 **Done**

@@ -33,13 +33,13 @@ export const partySchema = z.object({
 export type PartyInput = z.input<typeof partySchema>;
 export type PartyData = z.output<typeof partySchema>;
 
-/** Lower-case letters and digits only (Gujarati letters kept), for finding likely duplicates. */
+/** Lower-case letters, vowel signs and digits only (Gujarati letters and matras kept), for finding likely duplicates (FU-1). */
 export function partyNameKey(name: string): string {
   return name
     .normalize("NFKC")
     .toLowerCase()
     .replace(/\b(m\/s|messrs|shri|shree|sri)\b\.?/gu, "")
-    .replace(/[^\p{L}\p{N}]/gu, "");
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 }
 
 export function maskPan(pan: string): string {

@@ -90,7 +90,7 @@ Plan: `docs/phase-1-plan.md` · Decision gate: `docs/phase-1-decision-gate.md`
 - [ ] Quick-entry 10–15 s target measured with a real user — pending (system time 0.66–0.84 s measured)
 
 ## Tracked follow-ups
-- [ ] **FU-1 — Gujarati party-name duplicate key** (found in PR 2, 2026-12-10). `partyNameKey` (`src/modules/parties/schemas.ts`, PR 1) drops Gujarati vowel signs (matras), so e.g. "મજૂરી" and "મજર" get the same key and the duplicate-party warning can be over-broad. Effect: extra "may already exist" warnings only. The index is not unique; no data is lost or merged. Fix: keep `\p{M}` as `categoryNameKey` now does, and recompute `party.name_key` for existing rows in a migration (JS normalization, run once). Regression test: `tests/unit/phase2-categories.test.ts` (`it.fails` "party names: FU-1 open"), to be turned into a normal test with the fix.
+- [x] **FU-1 — Gujarati party-name duplicate key** (found in PR 2, fixed on `phase-2/fu-1-party-name-key`, 2026-12-10). `partyNameKey` now keeps vowel signs (`\p{M}`), like `categoryNameKey`. Stored keys are recomputed with `npm run db:party-keys` (dry run; `-- --apply` to write; idempotent; only `party.name_key` changes). Dev: 0 parties, nothing to change. Regression tests: unit (formerly `it.fails`) and integration (matras not duplicates; recompute updates only stale keys).
 - [x] Test-database safeguard: one suite at a time on `siteledger_test` (advisory lock; docs/12 §5, CLAUDE.md) — PR 2.
 
 ## Phase 2 — Sites, quick entry & Rojmel

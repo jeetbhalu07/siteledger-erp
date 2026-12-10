@@ -105,10 +105,10 @@ describe("Gujarati name keys keep vowel signs (matras)", () => {
     expect(categoryNameKey("મજૂરી")).not.toBe(categoryNameKey("મજર"));
     expect(categoryNameKey("કાચો માલ")).toBe(categoryNameKey("કાચો-માલ"));
   });
-  // KNOWN ISSUE FU-1 (docs/PROGRESS.md "Tracked follow-ups"): partyNameKey (PR 1) still drops vowel signs, so the
-  // duplicate-party warning can be over-broad. `it.fails` keeps this visible: when FU-1 is fixed this test starts to
-  // pass, Vitest reports it as a failure, and it must be turned into a normal `it`.
-  it.fails("party names: FU-1 open — partyNameKey drops Gujarati vowel signs", () => {
+  // FU-1 (fixed): partyNameKey (PR 1) used to drop vowel signs, so the duplicate-party warning was over-broad.
+  // This was an `it.fails` while FU-1 was open; it is a normal regression test now.
+  it("party names: FU-1 fixed — partyNameKey keeps Gujarati vowel signs", () => {
     expect(partyNameKey("મજૂરી")).not.toBe(partyNameKey("મજર"));
+    expect(partyNameKey("Shree મજૂરી  Traders")).toBe(partyNameKey("મજૂરી traders."));
   });
 });
