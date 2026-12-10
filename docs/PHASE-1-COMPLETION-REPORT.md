@@ -272,7 +272,8 @@ The repository is the project memory; nothing depends on claude-mem.
   5. The owner approves in writing and merges.
   - If PR #2 is squashed or changed instead, rebase this branch onto the new `main` (no force-push to shared branches without approval) and re-run CI.
 - Integration status (update): PR #2 was merged with a merge commit, `0239a1b`, on the owner's written approval; `main` CI is green (run 48351941218).
-- The Phase 1 PR is open as [#3](https://github.com/jeetbhalu07/siteledger-erp/pull/3), CI green, and **not merged**: it awaits the owner's written approval. Nothing is deployed.
+- The Phase 1 PR [#3](https://github.com/jeetbhalu07/siteledger-erp/pull/3) was merged into `main` with a merge commit, **`b84d493`**, on the owner's written approval (2026-12-10). `main` CI: [run 48488661080](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48488661080) green (secrets-scan; verify: lint, shellcheck, typecheck, unit, integration, `verify:db`, `verify:ledger`, build, E2E, dependency audit; images: BuildKit build, Trivy HIGH/CRITICAL ×3, full-stack smoke). Nothing is deployed.
+- **The merge is technical integration only.** It is not owner acceptance of Phase 1 and not a CA approval: both remain pending.
 - Phase 0 and Phase 1 owner acceptance are **not** recorded.
 
 ## 12. Limitations and Phase 2 readiness

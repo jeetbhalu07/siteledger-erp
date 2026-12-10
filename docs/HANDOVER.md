@@ -4,6 +4,31 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-10 — Session 9: Phase 1 merged into `main`; Phase 2 plan (not started)
+
+**Done**
+- The owner approved merging PR #3 in writing. After pre-merge checks (open, CLEAN, 6/6 checks green, head `dc27ef6` = reviewed, gitleaks clean, contractor organization inactive with 0 entries), PR #3 was merged with a merge commit: **`b84d493`**. The branch `phase-1/accounting-engine` is kept.
+- `main` CI on `b84d493`: [run 48488661080](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48488661080) green (secrets-scan; verify: lint, shellcheck, typecheck, unit, integration, `verify:db`, `verify:ledger`, build, E2E, dependency audit; images: BuildKit build, Trivy HIGH/CRITICAL ×3, full-stack smoke).
+- `docs/phase-2-plan.md`:
+  - scope reconciled with the roadmap;
+  - ADRs 0033–0037 proposed;
+  - milestones P2-M1…M16;
+  - the C-7-dependent tasks listed explicitly;
+  - decisions, security and acceptance tests.
+- New question N9 in doc 15: how to treat day-close cash differences (CA).
+
+**Status (unchanged by the merge)**
+- Phase 1: technically complete and verified.
+- Not recorded: owner acceptance of Phase 0 and Phase 1; CA review of the chart templates.
+- Gates G1–G6 are closed, and the contractor's organization is inactive.
+- Still to do: the human quick-entry timing, the Gujarati proofread and the manual accessibility review.
+
+**Next steps**
+1. Owner: review `docs/phase-2-plan.md` and approve the start of Phase 2 (or adjust its scope). Decide C-7 for staging.
+2. On approval: P2-M1 (ADRs 0033–0037, doc reconciliation) on branch `phase-2/<topic>`.
+
+---
+
 ## 2026-12-09 — Session 8: Phase 1 accounting screens (independent Phase 1 work complete)
 
 **Done** (branch `phase-1/accounting-engine`, depends on PR #2 `phase-0/signoff-docs`)

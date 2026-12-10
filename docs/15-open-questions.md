@@ -79,3 +79,4 @@ Indian VPS, AWS Mumbai, or an office machine? Who holds the server and backup en
 | N6 | Week start day for weekly reports and wage runs | ⚙️ | Wizard asks |
 | N7 | Negative stock allowed? | ⚙️ | Not allowed |
 | N8 | Owner personal book on by default? | ⚙️ | Off; each owner turns it on |
+| N9 | Day-close cash difference (counted ≠ system): only record it, or also post it to a shortage/excess account? | ⚙️ CA (Phase 2) | Record and show only; any correction is a normal entry with approval. No account is assumed |
