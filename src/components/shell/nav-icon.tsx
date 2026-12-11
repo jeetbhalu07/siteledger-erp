@@ -1,4 +1,4 @@
-import { Activity, BarChart3, CalendarClock, CheckCheck, Briefcase, Building2, CalendarRange, Contact, HardHat, Home, ListTree, Lock, ReceiptText, ScrollText, Settings, ShieldCheck, Tags, Upload, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, BookOpenText, CalendarClock, CheckCheck, Briefcase, Building2, CalendarRange, Contact, HardHat, Home, ListTree, Lock, ReceiptText, ScrollText, Settings, ShieldCheck, Tags, Upload, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { NavIcon } from "@/config/navigation";
 
 export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
@@ -22,4 +22,5 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   tags: Tags,
   approve: CheckCheck,
   repeat: CalendarClock,
+  book: BookOpenText,
 };

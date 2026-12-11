@@ -67,6 +67,8 @@ Native camera capture (`<input capture>`), client-side compression (WebP/JPEG ‚â
 ### Recent & favourites
 Home shows "Recent (mine)" with ‚≠ê repeat; pinned categories; "Same as yesterday" for recurring site costs.
 
+Package 4 (2026-12-11): `/rojmel` Daily Rojmel (date with previous/next/today, account and site filters; cash and bank cards with opening, received, paid, moved in/out between own accounts and expected closing; accounts with holder and count status; money in and out; moves between own accounts; spending by category; "not recorded yet" listed apart); "Count cash" dialog (expected cash, counted cash, difference warning, required explanation, notes, photos; states that nothing is adjusted); `/rojmel/closes` cash count history (filters, short/extra, changed-after-count, review, reopen with reason); `/rojmel/custody` supervisor cash (period, given/returned/paid/received, spending by site, last count, give cash / return cash into quick entry, add account, on/off). Navigation item "Daily Rojmel" (`rojmel.read`). The `rojmel /day/[date] /day-close` tree above is realised as query parameters on `/rojmel` plus `/rojmel/closes`.
+
 Package 3 (2026-12-10): quick entry shows "Bill photo (optional)" first (Take photo / Choose file, preview, progress, retry); the optional photo adds no required field. When an approval rule needs a bill, the send button appears only after one is attached. New pages: `/approvals` (approvers), `/settings/approvals` (owner), `/entries/recurring` (owner, accountant); entry detail has "Bills and receipts".
 
 ## 3. Sitemap

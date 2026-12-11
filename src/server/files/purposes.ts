@@ -39,7 +39,18 @@ export const FILE_PURPOSES = {
     types: ["image/png", "image/jpeg", "image/webp", "application/pdf"],
     maxBytes: 10 * 1024 * 1024,
   },
-} as const satisfies Record<string, { upload: Permission; read: Permission | null; scope?: "site" | "voucher"; types: readonly SniffedType[]; maxBytes: number }>;
+  /**
+   * Photos of a day-end cash count (P2-M8): counted notes, a signed slip. Readable only by people who can see that
+   * cash account (its holder, or someone who sees every cash account); every download is audited.
+   */
+  "cash-count-document": {
+    upload: "cash.close",
+    read: "rojmel.read",
+    scope: "cash",
+    types: ["image/png", "image/jpeg", "image/webp", "application/pdf"],
+    maxBytes: 10 * 1024 * 1024,
+  },
+} as const satisfies Record<string, { upload: Permission; read: Permission | null; scope?: "site" | "voucher" | "cash"; types: readonly SniffedType[]; maxBytes: number }>;
 
 /** Most documents one entry can carry (a technical limit for the upload screen, not a business rule). */
 export const MAX_ENTRY_DOCUMENTS = 20;
@@ -62,6 +73,11 @@ export function isSiteScoped(purpose: FilePurpose): boolean {
 /** Whether files of this purpose belong to an entry (readable by people who can see that entry). */
 export function isVoucherScoped(purpose: FilePurpose): boolean {
   return (FILE_PURPOSES[purpose] as { scope?: string }).scope === "voucher";
+}
+
+/** Whether files of this purpose belong to a day-end cash count (readable by people who can see that cash account). */
+export function isCashScoped(purpose: FilePurpose): boolean {
+  return (FILE_PURPOSES[purpose] as { scope?: string }).scope === "cash";
 }
 
 export type FilePurpose = keyof typeof FILE_PURPOSES;

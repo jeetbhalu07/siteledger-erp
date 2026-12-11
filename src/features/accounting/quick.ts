@@ -20,13 +20,15 @@ const QUICK = ["MONEY_IN", "MONEY_OUT", "TRANSFER"] as const;
  * not restricted (unless they see all sites), active parties, usable money accounts, and their own recent entries.
  * Defaults (site, money account) are conveniences from the user's last entries, never policies.
  */
-export async function quickEntryData(ctx: RequestContext, opts: { repeatId?: string | null } = {}) {
+export async function quickEntryData(ctx: RequestContext, opts: { repeatId?: string | null; from?: string | null; to?: string | null } = {}) {
   return withTenantTx({ orgId: ctx.auth.orgId, userId: ctx.auth.userId }, async (tx) => {
     const orgId = ctx.auth.orgId;
     const siteWhere = ctx.auth.allSites ? {} : { id: { in: [...ctx.auth.siteIds] } };
     const [accounts, sites, categories, parties, setup, avail, hints, mine] = await Promise.all([
-      tx.account.findMany({ where: { organizationId: orgId, status: "ACTIVE", isGroup: false, book: { kind: "BUSINESS" } }, orderBy: { code: "asc" },
-        select: { id: true, code: true, name: true, nameGu: true, groupKey: true } }),
+      // Supervisor cash accounts are offered only to their holder (or to people who see every site; ADR-0037).
+      tx.account.findMany({ where: { organizationId: orgId, status: "ACTIVE", isGroup: false, book: { kind: "BUSINESS" },
+        ...(ctx.auth.allSites ? {} : { OR: [{ custodianMembershipId: null }, { custodianMembershipId: ctx.auth.membershipId }] }) }, orderBy: { code: "asc" },
+        select: { id: true, code: true, name: true, nameGu: true, groupKey: true, custodianMembershipId: true } }),
       tx.site.findMany({ where: { organizationId: orgId, status: { in: ["UPCOMING", "ACTIVE", "ON_HOLD"] }, ...siteWhere }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, nameGu: true } }),
       tx.entryCategory.findMany({
         where: { organizationId: orgId, isActive: true, ...(ctx.auth.allSites ? {} : { restricted: false }) },
@@ -55,8 +57,12 @@ export async function quickEntryData(ctx: RequestContext, opts: { repeatId?: str
     const ordered = [...categories].sort((a, b) => rank(a.id) - rank(b.id));
     const lastSite = mine.find((v) => v.siteId && siteIds.has(v.siteId))?.siteId ?? (sites.length === 1 ? sites[0]!.id : "");
     const moneyIds = new Set(money.map((m) => m.id));
+    // A supervisor's own cash account comes first when they have not used another cash account yet.
+    const ownCash = money.find((m) => m.custodianMembershipId === ctx.auth.membershipId)?.id ?? null;
     const lastMoney = (group: "cash" | "bank") =>
-      mine.flatMap((v) => v.lines.map((l) => l.accountId)).find((id) => moneyIds.has(id) && money.find((m) => m.id === id)?.groupKey === group) ?? null;
+      mine.flatMap((v) => v.lines.map((l) => l.accountId)).find((id) => moneyIds.has(id) && money.find((m) => m.id === id)?.groupKey === group) ?? (group === "cash" ? ownCash : null);
+    // Give cash / return cash links pre-fill a transfer (only with accounts this user may use).
+    const pick = (id: string | null | undefined) => (id && moneyIds.has(id) ? id : null);
 
     let repeat: { id: string; intent: string; payload: Record<string, unknown> } | null = null;
     if (opts.repeatId) {
@@ -79,7 +85,8 @@ export async function quickEntryData(ctx: RequestContext, opts: { repeatId?: str
       canManageCategories: can(ctx.auth, "category.manage"),
       canAddParty: can(ctx.auth, "party.manage"),
       transferEnabled: avail.TRANSFER.enabled,
-      money: money.map((m) => ({ id: m.id, code: m.code, name: m.name, nameGu: m.nameGu ?? "", kind: m.groupKey as "cash" | "bank" })),
+      money: money.map((m) => ({ id: m.id, code: m.code, name: m.name, nameGu: m.nameGu ?? "", kind: m.groupKey as "cash" | "bank", held: m.custodianMembershipId !== null })),
+      transferPrefill: { fromAccountId: pick(opts.from), toAccountId: pick(opts.to) },
       defaults: { siteId: lastSite, cash: lastMoney("cash"), bank: lastMoney("bank") },
       sites: sites.map((s) => ({ ...s, nameGu: s.nameGu ?? "" })),
       categories: ordered.map((c) => ({ id: c.id, name: c.name, nameGu: c.nameGu ?? "", direction: c.direction, approved: c.status === "APPROVED", requiresSite: c.requiresSite, recent: recentCategoryIds.includes(c.id) })),

@@ -3,14 +3,14 @@ import type { Permission } from "@/server/authz/permissions";
 /** Single source for sidebar, command palette, settings index and breadcrumbs. */
 export type NavIcon =
   | "home" | "building" | "briefcase" | "users" | "shield" | "scroll" | "activity" | "settings" | "lock"
-  | "receipt" | "wallet" | "list" | "chart" | "calendar" | "upload" | "hardhat" | "contact" | "tags" | "approve" | "repeat";
+  | "receipt" | "wallet" | "list" | "chart" | "calendar" | "upload" | "hardhat" | "contact" | "tags" | "approve" | "repeat" | "book";
 
 export type NavItem = {
   href: string;
   label:
     | "home" | "business" | "organization" | "users" | "roles" | "auditLog" | "system" | "settings" | "security"
     | "entries" | "money" | "accounts" | "reports" | "periods" | "imports" | "sites" | "parties" | "categories"
-    | "approvals" | "recurring" | "approvalRules";
+    | "approvals" | "recurring" | "approvalRules" | "rojmel";
   icon: NavIcon;
   permission?: Permission;
   advancedOnly?: boolean;
@@ -20,6 +20,7 @@ export type NavItem = {
 export const MAIN_NAV: NavItem[] = [
   { href: "/", label: "home", icon: "home" },
   { href: "/sites", label: "sites", icon: "hardhat", permission: "site.read" },
+  { href: "/rojmel", label: "rojmel", icon: "book", permission: "rojmel.read" },
   { href: "/entries", label: "entries", icon: "receipt", permission: "voucher.read" },
   { href: "/approvals", label: "approvals", icon: "approve", permission: "voucher.approve" },
   { href: "/entries/recurring", label: "recurring", icon: "repeat", permission: "recurring.manage" },
@@ -70,4 +71,5 @@ export const SEGMENT_LABELS: Record<string, NavItem["label"] | "account"> = {
   parties: "parties",
   approvals: "approvals",
   recurring: "recurring",
+  rojmel: "rojmel",
 };

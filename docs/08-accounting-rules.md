@@ -202,7 +202,7 @@ Closure checklist: no pending drafts/approvals; all attendance accrued; stock at
 ESLint `no-restricted-imports` stops UI/routes from importing Prisma for money queries; they must use the registry.
 
 ## 9. Cash & bank books
-Opening(D, A) = Σ(Dr−Cr) on A before D. Closing = opening + in − out. Day close records counted cash; differences post to CASH_SHORT_EXCESS after approval. Each supervisor imprest and the business cash are separate accounts. The owner's personal cash exists only in the personal book.
+Opening(D, A) = Σ(Dr−Cr) on A before D. Closing = opening + in − out. Day close records counted cash against the ledger's expected cash; **a difference is recorded and shown only** (N9 unresolved, ADR-0040): nothing is posted, adjusted or assumed — no shortage expense, excess income, suspense, owner liability or wage deduction. Any correction is a normal entry through the approval path. Back-dated entries and reversals into a counted day are allowed (period lock only); the count is flagged and must be reopened and counted again (N10). A day close never locks a period. Each supervisor imprest and the business cash are separate accounts. The owner's personal cash exists only in the personal book.
 
 ## 10. Financial statements & FY
 Income statement; balance sheet (current-year profit computed until FY close); cash flow (indirect; reconciled to Δcash+bank); trial balance. FY close posts closing entries per legal-structure template (§2); periods lockable monthly; FY lockable.

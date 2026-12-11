@@ -25,7 +25,8 @@ async function Content({ locale, searchParams }: { locale: Locale; searchParams:
   requirePagePermission(ctx, "voucher.create");
   const sp = await searchParams;
   const repeatId = typeof sp.repeat === "string" && /^[0-9a-f-]{36}$/iu.test(sp.repeat) ? sp.repeat : null;
-  const [data, t, te] = await Promise.all([quickEntryData(ctx, { repeatId }), getTranslations("quick"), getTranslations("entries")]);
+  const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/iu.test(v) ? v : null);
+  const [data, t, te] = await Promise.all([quickEntryData(ctx, { repeatId, from: uuid(sp.from), to: uuid(sp.to) }), getTranslations("quick"), getTranslations("entries")]);
   const kind = sp.kind === "IN" || sp.kind === "TRANSFER" ? sp.kind : "OUT";
 
   if (!data.money.length) {

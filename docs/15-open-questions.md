@@ -18,7 +18,7 @@ Version 2 (2026-12-08). Each of the original 23 questions is classified:
 | 6 | Retention money | ⚙️ Safe default | Supported per contract/site; 0% unless set | Phase 6 |
 | 7 | Direct vs thekedar labour | ✅ Confirmed | Both; thekedar modes: labour supply and work contract | — |
 | 8 | OT / half-day / standard hours | ✅ Confirmed (configurable) / ⚙️ values | Rule sets; seed values are entered in the setup wizard and **shown for confirmation**, never used silently | Phase 4 |
-| 9 | Supervisor imprest cash | ⚙️ Safe default | Yes, one cash account per supervisor, can be turned off | Phase 2 |
+| 9 | Supervisor imprest cash | ⚙️ Safe default | Yes, one cash account per supervisor, can be turned off (policy `cash.custody`; implemented Package 4, ADR-0037/0040) | Phase 2 |
 | 10 | Salaried staff / PF-ESI | ✅ Monthly wage type confirmed / ⚙️ PF-ESI out of scope | Monthly wage type in MVP; statutory payroll on the backlog | — |
 | 11 | Material flow and stock counts | ⚙️ Safe default | Both routes (store and direct to site); consumption either entered or derived from a count | Phase 5 |
 | 12 | Approval limits | ⚙️ Safe default | Rule-based, values set in setup; until then, nothing requires approval except reversals and closures. **Mechanism built (Package 3, `/settings/approvals`); no rules seeded — amounts, categories, sites and the bill requirement remain the owner's decision** | Phase 2 |
@@ -86,4 +86,5 @@ Indian VPS, AWS Mumbai, or an office machine? Who holds the server and backup en
 | N6 | Week start day for weekly reports and wage runs | ⚙️ | Wizard asks |
 | N7 | Negative stock allowed? | ⚙️ | Not allowed |
 | N8 | Owner personal book on by default? | ⚙️ | Off; each owner turns it on |
-| N9 | Day-close cash difference (counted ≠ system): only record it, or also post it to a shortage/excess account? | ⚙️ CA (Phase 2) | Record and show only; any correction is a normal entry with approval. No account is assumed |
+| N9 | Day-close cash difference (counted ≠ system): only record it, or also post it to a shortage/excess account? | ⚙️ CA (Phase 2) | Record and show only; any correction is a normal entry with approval. No account is assumed. **Implemented record-only (ADR-0040, 2026-12-11); still open for the CA** |
+| N10 | Entries back-dated (or reversals dated) into a day whose cash was already counted: block them, or allow and flag? | ⚙️ Owner/CA | Allow (the month lock is the only posting lock); the count shows "changed after count", cannot be reviewed, and must be reopened and counted again (ADR-0040) |

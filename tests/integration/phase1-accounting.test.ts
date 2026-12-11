@@ -179,7 +179,7 @@ describe("reports reconcile with the ledger", () => {
 
     const asOf = "2027-03-31";
     const checks = await tx(owner, (x) => reconciliationChecks(x, owner.orgId, { asOf }));
-    expect(checks.map((c) => c.key)).toEqual(["entries_balanced", "trial_balance_balanced", "line_totals_equal", "cash_bank_match"]);
+    expect(checks.map((c) => c.key)).toEqual(["entries_balanced", "trial_balance_balanced", "line_totals_equal", "cash_bank_match", "rojmel_matches_books", "cash_counts_never_post"]);
     for (const c of checks) expect(c, c.key).toMatchObject({ ok: true });
 
     const tb = await tx(owner, (x) => trialBalance(x, owner.orgId, { asOf }));

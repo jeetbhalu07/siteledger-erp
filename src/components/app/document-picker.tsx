@@ -76,10 +76,12 @@ function send(blob: Blob, name: string, purpose: string, onProgress: (pct: numbe
  * Upload buttons and the list of files being sent. `onUploaded` receives each finished file id (to link it to an entry
  * now, or to send it with a new entry); `onRemove` lets a not-yet-saved file be dropped again.
  */
-export function DocumentPicker({ onUploaded, onRemove, disabled, compact, clearDone }: {
+export function DocumentPicker({ onUploaded, onRemove, disabled, compact, clearDone, purpose = "entry-document" }: {
   onUploaded: (id: string) => Promise<boolean> | boolean; onRemove?: (id: string) => void; disabled?: boolean; compact?: boolean;
   /** Drop finished files from this list (the page shows them elsewhere once linked). */
   clearDone?: boolean;
+  /** Upload purpose (server-checked): bills of an entry, or photos of a cash count. */
+  purpose?: "entry-document" | "cash-count-document";
 }) {
   const t = useTranslations("documents");
   const msg = useMessage();
@@ -95,7 +97,7 @@ export function DocumentPicker({ onUploaded, onRemove, disabled, compact, clearD
       const blob = await compress(item.file);
       // A re-encoded photo is a JPEG; an unchanged file (PDF, or a photo already small enough) keeps its own name.
       const name = item.isPdf || blob === item.file ? item.file.name : `${item.file.name.replace(/\.[^.]+$/u, "")}.jpg`;
-      const r = await send(blob, name || "bill.jpg", "entry-document", (pct) => patch(item.key, { pct }));
+      const r = await send(blob, name || "bill.jpg", purpose, (pct) => patch(item.key, { pct }));
       if (!r.ok || !r.id) {
         patch(item.key, { status: "failed", error: r.messageKey ?? "files.failed" });
         return;

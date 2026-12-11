@@ -4,6 +4,36 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-11 — Session 13: PR #8 merged; Package 4 — Daily Rojmel, day-end cash counts, supervisor cash
+
+**Merge record (PR #8)**
+- Pre-merge confirmations on the approved head `6deeaa6`: (1) import provenance cannot be forged — an ordinary draft cannot gain an import batch by update, a non-opening entry with an approved batch is refused at insert, one entry per batch, approved only by the batch approver (integration test "import provenance cannot be forged"); (2) suspended organizations: the worker's `recurring_due` skips them, and "Make due drafts now" is refused because a suspended organization gets no request context (`UNAUTHENTICATED`) — now a permanent test in `tests/integration/session.test.ts`; (3) the edited unmerged migration gives the same schema and guards on a fresh database and on dev (`pg_dump -s` identical apart from pg-boss partitions and environment-owned items; dev checksum aligned; `prisma migrate status` up to date).
+- Merged with a merge commit **`8152310`** on the owner's written approval; branch `phase-2/attachments-approvals` kept. Post-merge `main` CI [run 48737080533](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48737080533) **success** (verify, secrets-scan, images incl. Trivy and smoke).
+
+**Done (branch `phase-2/rojmel-day-close-cash`, from `8152310`)**
+- Migration `20261213120000_phase2_rojmel_day_close_cash_custody`: `account.custodian_membership_id` (+ CHECK, unique, trigger `account_custodian_guard`); `cash_day_close` (+ RLS, CHECKs, partial unique live count, trigger `cash_day_close_guard`, no delete); permissions `rojmel.read`, `cash.close`, `cash.close.review` for existing system roles.
+- `src/modules/reports/metrics/rojmel.ts` (`cashPosition`, `rojmelDay`, `custodySummary`, `dayCloseHistory`); `src/modules/cash` (access rules, schemas, service: custody accounts, policy `cash.custody`, submit/review/reopen counts — nothing posts); `src/features/cash` (actions via `defineAction`, queries); voucher service refuses another holder's cash (`cash_custody_not_yours`), entry screens offer only usable accounts; quick entry accepts `from`/`to` for give/return cash; file purpose `cash-count-document`.
+- Pages `/rojmel`, `/rojmel/closes`, `/rojmel/custody`; navigation "Daily Rojmel"; breadcrumbs; en/gu messages (no accounting vocabulary in simple screens).
+- `reconciliationChecks` adds `rojmel_matches_books` and `cash_counts_never_post` (reports page).
+- **Pre-merge review fix (2026-12-11, before merging PR #9):** the docs claimed `verify:ledger` ran the new invariants, but the script has its own SQL checks and did not; `cash_counts_never_post` also only looked for entries labelled as counts. Fixed: migration `20261213130000_phase2_cash_count_never_posts` (any `cash_day_close` write marks the transaction; entries, lines and vouchers cannot be inserted in it — N9 enforced by the database); `src/modules/ledger/invariants.ts` (shared by `verify:ledger` and an integration test) adds "transfers touch only cash and bank", "current counts state the ledger's cash exactly" and "N9 guard in place"; regression tests show both guards catch faults. Also hardened: `createDraft`/`updateDraft` now default to *not* all sites (previously all sites) when a caller omits it — no production caller did.
+- **Second pre-merge review fix (2026-12-11):** the first guard used a transaction setting that the app role could reset, and blocked only entries written after a count. Migration `20261213140000_phase2_cash_count_guard_hardening` moves the marks into `guard_tx` (app role: no access; SECURITY DEFINER triggers) and adds the reverse-order guard `cash_day_close_no_posting`. Approve/record/reverse now re-check supervisor cash for the acting user (`assertCustodyForVoucher`). `verify:db` now covers the Package 3/4 tables' RLS (39 tables) and the N9 guards. Regression tests: both orders, app-role bypass attempts (setting reset, `guard_tx` writes, trigger disable, replication role), custody on approve/record/reverse, and a transfer reaching a spending account is caught by `verify:ledger`. Dev and fresh databases: same 17 migrations, identical schema apart from pg-boss partitions.
+- ADR-0040 (new), ADR-0037 implementation note; docs 05, 08 §9 (reconciled to N9 record-only), 10, 11, 15 (#9 implemented, N9 note, new **N10** back-dated entries into a counted day — default allow and flag), phase-2-plan, PROGRESS.
+
+**Tests** (one suite at a time; advisory lock kept)
+- Unit 94 (+6), integration 683 (+20 Rojmel/cash service tests incl. 4 from the pre-merge review fixes, +30 matrix rows for 5 actions × 6 roles, +1 suspended-organization test), E2E 39 (+4 `phase2d-rojmel.spec.ts`): 816 in total; the matrix now makes 489 permission checks. Two existing assertions were extended (not weakened) for the two new reconciliation checks (exact key list; 6 checks shown as passed on the reports page).
+- `verify:db`, `verify:ledger`, `audit:check` pass; full-history gitleaks: no leaks; files to be committed: no leaks. Screenshots 41–47 (360/768/1280 × en/gu × light/dark) in `docs/screenshots/phase-2/`; older screenshots restored unchanged.
+
+**Status**
+- N9 unresolved: differences are recorded and shown only — no shortage/excess, suspense, owner or wage entries, no balance adjustment. C-7 deferred (₹0, no deployment). Contractor organization still financially inactive; no supervisor cash accounts or counts exist for it. All amounts in tests and screenshots are synthetic. Technical integration is not owner acceptance or CA approval.
+- Outstanding: native Gujarati proofreading (new strings too), manual accessibility review, human quick-entry timing, owner acceptance, CA review (N9, N10); C-7-dependent items; supervisor cash balance on the home screen (P2-M11).
+
+**Next steps**
+1. Owner: review the Package 4 PR and approve its merge (not merged).
+2. Owner/CA when ready: N9 (what to do with a cash difference) and N10 (block or flag back-dated entries into a counted day).
+3. Package 5 (offline drafts) only after written authorization.
+
+---
+
 ## 2026-12-10 — Session 12: PR #7 merged (FU-1 resolved); Package 3 — entry documents, approval rules, recurring drafts
 
 **Merge record**

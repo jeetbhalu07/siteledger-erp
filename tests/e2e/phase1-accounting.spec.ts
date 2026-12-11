@@ -104,7 +104,7 @@ test("accountant records money in, money out and a transfer; balances and report
 
   // Reports: trial balance agrees and every reconciliation check passes.
   await page.goto("/en/reports");
-  await expect(page.getByText(/— passed/u)).toHaveCount(4);
+  await expect(page.getByText(/— passed/u)).toHaveCount(6);
   await shot(page, "22-reports-checks-en-1280");
   await page.goto("/en/reports/trial-balance");
   await expect(page.getByText("Debits equal credits")).toBeVisible();

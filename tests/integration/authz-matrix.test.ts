@@ -26,6 +26,7 @@ const bud = await import("@/features/budgets/actions");
 const att = await import("@/features/attachments/actions");
 const apr = await import("@/features/approvals/actions");
 const rec = await import("@/features/recurring/actions");
+const csh = await import("@/features/cash/actions");
 const { addMember, contextFor, createOrg, ownerDb } = await import("../support/fixtures");
 
 const ROLES = ["super_admin", "owner", "accountant", "site_supervisor", "data_entry", "read_only"] as const;
@@ -113,6 +114,12 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean
   { name: "save recurring entry", allowed: ["super_admin", "owner", "accountant"], call: () => rec.saveRecurringTemplateAction({ id: randomUUID(), version: 1, name: "Matrix rent", intent: "MONEY_OUT", payload: { amount: "10", categoryId: randomUUID(), paymentMode: "CASH", moneyAccountId: randomUUID() }, frequency: "MONTHLY", dayOfMonth: 1, weekday: null, startDate: "2026-04-01" }) },
   { name: "recurring pause/resume", allowed: ["super_admin", "owner", "accountant"], call: () => rec.setRecurringStatusAction({ id: randomUUID(), version: 1, status: "PAUSED" }) },
   { name: "make recurring drafts", allowed: ["super_admin", "owner", "accountant"], call: () => rec.runRecurringNowAction({ id: randomUUID() }) },
+  // Phase 2 Package 4: supervisor cash and day-end cash counts. Allowed roles get NOT_FOUND / VALIDATION / not-active errors.
+  { name: "add supervisor cash", allowed: ["super_admin", "owner", "accountant"], call: () => csh.createCustodyAccountAction({ membershipId: randomUUID(), name: "Matrix cash" }) },
+  { name: "supervisor cash on/off", allowed: ["super_admin", "owner"], call: () => csh.setCustodyPolicyAction({ enabled: true }) },
+  { name: "count cash", allowed: ["super_admin", "owner", "accountant", "site_supervisor"], call: () => csh.submitDayCloseAction({ accountId: randomUUID(), date: "2026-04-01", counted: "0", fingerprint: "0|0|0", explanation: null, notes: null, attachmentIds: [] }) },
+  { name: "review cash count", allowed: ["super_admin", "owner", "accountant"], call: () => csh.reviewDayCloseAction({ id: randomUUID(), note: null }) },
+  { name: "reopen cash count", allowed: ["super_admin", "owner", "accountant"], call: () => csh.reopenDayCloseAction({ id: randomUUID(), reason: "Matrix check" }) },
 ];
 
 let orgId: string;

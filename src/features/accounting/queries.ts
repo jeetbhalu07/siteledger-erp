@@ -147,7 +147,9 @@ export type EntryDetail = NonNullable<Awaited<ReturnType<typeof getEntry>>>;
 export async function entryFormData(ctx: RequestContext) {
   return tenant(ctx, async (tx, orgId) => {
     const [accounts, sites, avail, setup, hints, last, owners] = await Promise.all([
-      tx.account.findMany({ where: { organizationId: orgId, status: "ACTIVE", isGroup: false, book: { kind: "BUSINESS" } }, orderBy: { code: "asc" },
+      // Supervisor cash accounts are offered only to their holder (or to people who see every site; ADR-0037).
+      tx.account.findMany({ where: { organizationId: orgId, status: "ACTIVE", isGroup: false, book: { kind: "BUSINESS" },
+        ...(ctx.auth.allSites ? {} : { OR: [{ custodianMembershipId: null }, { custodianMembershipId: ctx.auth.membershipId }] }) }, orderBy: { code: "asc" },
         select: { id: true, code: true, name: true, nameGu: true, groupKey: true, accountClass: true } }),
       tx.site.findMany({ where: { organizationId: orgId, ...(ctx.auth.allSites ? {} : { id: { in: [...ctx.auth.siteIds] } }) }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
       intentAvailability(tx, orgId), getSetupStatus(tx, orgId), approvalHints(tx, orgId),

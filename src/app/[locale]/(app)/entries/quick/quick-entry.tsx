@@ -77,7 +77,7 @@ export function QuickEntry({ data, initialKind }: { data: QuickEntryData; initia
     const mode = (p.paymentMode as Mode | undefined) ?? (data.money.some((m) => m.kind === "cash") ? "CASH" : "BANK");
     return {
       amount: p.amount ?? "", categoryId: p.categoryId ?? "", siteId: p.siteId ?? data.defaults.siteId, partyId: p.partyId ?? "",
-      paymentMode: mode, moneyAccountId: p.moneyAccountId ?? accountFor(mode), fromAccountId: p.fromAccountId ?? "", toAccountId: p.toAccountId ?? "",
+      paymentMode: mode, moneyAccountId: p.moneyAccountId ?? accountFor(mode), fromAccountId: p.fromAccountId ?? data.transferPrefill.fromAccountId ?? "", toAccountId: p.toAccountId ?? data.transferPrefill.toAccountId ?? "",
       // A repeat is a new entry: today's date unless the user changes it.
       voucherDate: data.today, narration: p.narration ?? "",
     };

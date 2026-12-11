@@ -124,24 +124,25 @@ model Organization {
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships   Membership[]
-  roles         Role[]
-  sites         Site[]
-  attachments   Attachment[]
-  policies      PolicySetting[]
-  books         Book[]
-  fiscalYears   FiscalYear[]
-  sequences     NumberSequence[]
-  profile       BusinessProfile?
-  owners        BusinessOwner[]
-  importSources ImportSource[]
-  vouchers      Voucher[]
-  imports       ImportBatch[]
-  parties       Party[]
-  costHeads     CostHead[]
-  categories    EntryCategory[]
-  approvalRules ApprovalRule[]
+  memberships        Membership[]
+  roles              Role[]
+  sites              Site[]
+  attachments        Attachment[]
+  policies           PolicySetting[]
+  books              Book[]
+  fiscalYears        FiscalYear[]
+  sequences          NumberSequence[]
+  profile            BusinessProfile?
+  owners             BusinessOwner[]
+  importSources      ImportSource[]
+  vouchers           Voucher[]
+  imports            ImportBatch[]
+  parties            Party[]
+  costHeads          CostHead[]
+  categories         EntryCategory[]
+  approvalRules      ApprovalRule[]
   recurringTemplates RecurringTemplate[]
+  cashDayCloses      CashDayClose[]
 
   @@map("organization")
 }
@@ -161,6 +162,7 @@ model Membership {
   sites           MembershipSite[]
   stakeholders    BusinessOwner[]
   supervisedSites Site[]           @relation("SiteSupervisor")
+  custodyAccounts Account[]        @relation("CashCustodian")
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -274,20 +276,20 @@ model Site {
   createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization  Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  client        Party?               @relation(fields: [organizationId, clientPartyId], references: [organizationId, id], onDelete: Restrict)
-  supervisor    Membership?          @relation("SiteSupervisor", fields: [supervisorMembershipId], references: [id], onDelete: SetNull)
-  members       MembershipSite[]
-  journalLines  JournalLine[]
-  voucherLines  VoucherLine[]
-  milestones    SiteMilestone[]
-  progress      SiteProgress[]
-  changeOrders  SiteChangeOrder[]
-  statusChanges SiteStatusChange[]
-  approvalRules ApprovalRule[]
+  organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client             Party?               @relation(fields: [organizationId, clientPartyId], references: [organizationId, id], onDelete: Restrict)
+  supervisor         Membership?          @relation("SiteSupervisor", fields: [supervisorMembershipId], references: [id], onDelete: SetNull)
+  members            MembershipSite[]
+  journalLines       JournalLine[]
+  voucherLines       VoucherLine[]
+  milestones         SiteMilestone[]
+  progress           SiteProgress[]
+  changeOrders       SiteChangeOrder[]
+  statusChanges      SiteStatusChange[]
+  approvalRules      ApprovalRule[]
   recurringTemplates RecurringTemplate[]
-  vouchers      Voucher[]
-  budgets       SiteBudgetRevision[]
+  vouchers           Voucher[]
+  budgets            SiteBudgetRevision[]
 
   @@unique([organizationId, code])
   @@unique([organizationId, id])
@@ -581,25 +583,29 @@ enum AccountStatus {
 }
 
 model Account {
-  id             String        @id @default(uuid(7)) @db.Uuid
-  organizationId String        @map("organization_id") @db.Uuid
-  bookId         String        @map("book_id") @db.Uuid
-  code           String
-  name           String
-  nameGu         String?       @map("name_gu")
-  accountClass   AccountClass  @map("account_class")
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  organizationId        String        @map("organization_id") @db.Uuid
+  bookId                String        @map("book_id") @db.Uuid
+  code                  String
+  name                  String
+  nameGu                String?       @map("name_gu")
+  accountClass          AccountClass  @map("account_class")
   /// Account group key from the group registry (cash, bank, receivable, …).
-  groupKey       String        @map("group_key")
-  parentId       String?       @map("parent_id") @db.Uuid
-  description    String?
-  isSystem       Boolean       @default(false) @map("is_system")
+  groupKey              String        @map("group_key")
+  parentId              String?       @map("parent_id") @db.Uuid
+  description           String?
+  isSystem              Boolean       @default(false) @map("is_system")
   /// Group/heading account: cannot receive postings.
-  isGroup        Boolean       @default(false) @map("is_group")
-  status         AccountStatus @default(ACTIVE)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  isGroup               Boolean       @default(false) @map("is_group")
+  status                AccountStatus @default(ACTIVE)
+  /// Supervisor cash (ADR-0037): the member who holds this cash. Only on a cash account; one per member.
+  custodianMembershipId String?       @map("custodian_membership_id") @db.Uuid
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   book         Book             @relation(fields: [organizationId, bookId], references: [organizationId, id], onDelete: Restrict)
+  custodian    Membership?      @relation("CashCustodian", fields: [custodianMembershipId], references: [id], onDelete: Restrict)
+  dayCloses    CashDayClose[]
   parent       Account?         @relation("AccountTree", fields: [organizationId, parentId], references: [organizationId, id], onDelete: Restrict)
   children     Account[]        @relation("AccountTree")
   lines        JournalLine[]
@@ -908,62 +914,62 @@ enum VoucherStatus {
 
 /// The editable document behind a posting. Drafts never touch the ledger; posting calls the ledger engine.
 model Voucher {
-  id              String        @id @default(uuid(7)) @db.Uuid
-  organizationId  String        @map("organization_id") @db.Uuid
-  bookId          String        @map("book_id") @db.Uuid
-  voucherType     VoucherType   @map("voucher_type")
+  id                  String        @id @default(uuid(7)) @db.Uuid
+  organizationId      String        @map("organization_id") @db.Uuid
+  bookId              String        @map("book_id") @db.Uuid
+  voucherType         VoucherType   @map("voucher_type")
   /// Simple-mode intent (MONEY_IN, MONEY_OUT, TRANSFER) or MANUAL_JOURNAL / OPENING_BALANCE.
-  intent          String
-  status          VoucherStatus @default(DRAFT)
-  voucherDate     DateTime      @map("voucher_date") @db.Date
-  narration       String?
-  counterparty    String?
-  referenceNo     String?       @map("reference_no")
-  totalAmount     Decimal       @default(0) @map("total_amount") @db.Decimal(18, 2)
+  intent              String
+  status              VoucherStatus @default(DRAFT)
+  voucherDate         DateTime      @map("voucher_date") @db.Date
+  narration           String?
+  counterparty        String?
+  referenceNo         String?       @map("reference_no")
+  totalAmount         Decimal       @default(0) @map("total_amount") @db.Decimal(18, 2)
   /// Optimistic concurrency for draft edits.
-  version         Int           @default(1)
-  journalEntryId  String?       @map("journal_entry_id") @db.Uuid
-  reversalEntryId String?       @map("reversal_entry_id") @db.Uuid
-  createdById     String        @map("created_by_id") @db.Uuid
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
-  submittedById   String?       @map("submitted_by_id") @db.Uuid
-  submittedAt     DateTime?     @map("submitted_at") @db.Timestamptz(3)
-  approvedById    String?       @map("approved_by_id") @db.Uuid
-  approvedAt      DateTime?     @map("approved_at") @db.Timestamptz(3)
-  postedById      String?       @map("posted_by_id") @db.Uuid
-  postedAt        DateTime?     @map("posted_at") @db.Timestamptz(3)
-  closedById      String?       @map("closed_by_id") @db.Uuid
-  closedAt        DateTime?     @map("closed_at") @db.Timestamptz(3)
-  closeReason     String?       @map("close_reason")
-  importBatchId   String?       @map("import_batch_id") @db.Uuid
+  version             Int           @default(1)
+  journalEntryId      String?       @map("journal_entry_id") @db.Uuid
+  reversalEntryId     String?       @map("reversal_entry_id") @db.Uuid
+  createdById         String        @map("created_by_id") @db.Uuid
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  submittedById       String?       @map("submitted_by_id") @db.Uuid
+  submittedAt         DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  approvedById        String?       @map("approved_by_id") @db.Uuid
+  approvedAt          DateTime?     @map("approved_at") @db.Timestamptz(3)
+  postedById          String?       @map("posted_by_id") @db.Uuid
+  postedAt            DateTime?     @map("posted_at") @db.Timestamptz(3)
+  closedById          String?       @map("closed_by_id") @db.Uuid
+  closedAt            DateTime?     @map("closed_at") @db.Timestamptz(3)
+  closeReason         String?       @map("close_reason")
+  importBatchId       String?       @map("import_batch_id") @db.Uuid
   /// Key generated by the entry form once per entry: a repeated submit (double tap, retry) returns the same draft.
-  clientKey       String?       @map("client_key") @db.Uuid
+  clientKey           String?       @map("client_key") @db.Uuid
   /// Phase 2 (ADR-0033): operational details of a quick entry. The category decides the other account (server-side).
-  categoryId      String?       @map("category_id") @db.Uuid
-  partyId         String?       @map("party_id") @db.Uuid
-  paymentMode     PaymentMode?  @map("payment_mode")
+  categoryId          String?       @map("category_id") @db.Uuid
+  partyId             String?       @map("party_id") @db.Uuid
+  paymentMode         PaymentMode?  @map("payment_mode")
   /// The site the entry is for (kept even when no line carries it, e.g. a client advance).
-  siteId          String?       @map("site_id") @db.Uuid
+  siteId              String?       @map("site_id") @db.Uuid
   /// Provenance of a repeated entry. Nothing else (status, approval, key) is copied.
-  repeatOfId      String?       @map("repeat_of_id") @db.Uuid
+  repeatOfId          String?       @map("repeat_of_id") @db.Uuid
   /// Phase 2 (P2-M7): hash of the entry's money details when it was approved. Recording re-checks it (stale approval guard).
-  approvedFingerprint String?   @map("approved_fingerprint")
+  approvedFingerprint String?       @map("approved_fingerprint")
   /// Recurring template that generated this draft (provenance only; a generated entry is an ordinary draft).
-  recurringTemplateId String?   @map("recurring_template_id") @db.Uuid
+  recurringTemplateId String?       @map("recurring_template_id") @db.Uuid
 
-  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  category      EntryCategory? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
-  party         Party?         @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Restrict)
-  site          Site?          @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
-  repeatOf      Voucher?       @relation("VoucherRepeat", fields: [organizationId, repeatOfId], references: [organizationId, id], onDelete: Restrict)
-  repeats       Voucher[]      @relation("VoucherRepeat")
-  book          Book           @relation(fields: [organizationId, bookId], references: [organizationId, id], onDelete: Restrict)
-  journalEntry  JournalEntry?  @relation("VoucherEntry", fields: [organizationId, journalEntryId], references: [organizationId, id], onDelete: Restrict)
-  reversalEntry JournalEntry?  @relation("VoucherReversal", fields: [organizationId, reversalEntryId], references: [organizationId, id], onDelete: Restrict)
-  lines         VoucherLine[]
-  recurringTemplate RecurringTemplate? @relation(fields: [organizationId, recurringTemplateId], references: [organizationId, id], onDelete: Restrict)
-  occurrence    RecurringOccurrence?
+  organization      Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category          EntryCategory?       @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
+  party             Party?               @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Restrict)
+  site              Site?                @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+  repeatOf          Voucher?             @relation("VoucherRepeat", fields: [organizationId, repeatOfId], references: [organizationId, id], onDelete: Restrict)
+  repeats           Voucher[]            @relation("VoucherRepeat")
+  book              Book                 @relation(fields: [organizationId, bookId], references: [organizationId, id], onDelete: Restrict)
+  journalEntry      JournalEntry?        @relation("VoucherEntry", fields: [organizationId, journalEntryId], references: [organizationId, id], onDelete: Restrict)
+  reversalEntry     JournalEntry?        @relation("VoucherReversal", fields: [organizationId, reversalEntryId], references: [organizationId, id], onDelete: Restrict)
+  lines             VoucherLine[]
+  recurringTemplate RecurringTemplate?   @relation(fields: [organizationId, recurringTemplateId], references: [organizationId, id], onDelete: Restrict)
+  occurrence        RecurringOccurrence?
 
   @@unique([organizationId, id])
   @@unique([organizationId, journalEntryId])
@@ -1211,10 +1217,10 @@ model EntryCategory {
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  account      Account      @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Restrict)
-  costHead     CostHead?    @relation(fields: [organizationId, costHeadId], references: [organizationId, id], onDelete: Restrict)
-  vouchers     Voucher[]
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account       Account        @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Restrict)
+  costHead      CostHead?      @relation(fields: [organizationId, costHeadId], references: [organizationId, id], onDelete: Restrict)
+  vouchers      Voucher[]
   approvalRules ApprovalRule[]
 
   @@unique([organizationId, direction, nameKey])
@@ -1273,20 +1279,20 @@ model SiteBudgetLine {
 /// matches it. Every condition that is set must match (amount at or above, kind, category, site). Values come from the
 /// owner; none are seeded. Rules are never deleted: they are switched off.
 model ApprovalRule {
-  id              String         @id @default(uuid(7)) @db.Uuid
-  organizationId  String         @map("organization_id") @db.Uuid
+  id              String   @id @default(uuid(7)) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
   name            String
   intent          String?
-  minAmount       Decimal?       @map("min_amount") @db.Decimal(18, 2)
-  categoryId      String?        @map("category_id") @db.Uuid
-  siteId          String?        @map("site_id") @db.Uuid
+  minAmount       Decimal? @map("min_amount") @db.Decimal(18, 2)
+  categoryId      String?  @map("category_id") @db.Uuid
+  siteId          String?  @map("site_id") @db.Uuid
   /// A bill or receipt must be attached before the entry can be sent, approved or recorded.
-  requireDocument Boolean        @default(false) @map("require_document")
-  isActive        Boolean        @default(true) @map("is_active")
-  createdById     String         @map("created_by_id") @db.Uuid
-  version         Int            @default(1)
-  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  requireDocument Boolean  @default(false) @map("require_document")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdById     String   @map("created_by_id") @db.Uuid
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   category     EntryCategory? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
@@ -1344,15 +1350,15 @@ model RecurringTemplate {
 /// One scheduled date of a template. Unique per template and date: a date is turned into at most one draft, whatever
 /// the number of workers, retries or restarts.
 model RecurringOccurrence {
-  id             String            @id @default(uuid(7)) @db.Uuid
-  organizationId String            @map("organization_id") @db.Uuid
-  templateId     String            @map("template_id") @db.Uuid
-  occurrenceDate DateTime          @map("occurrence_date") @db.Date
-  voucherId      String?           @map("voucher_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  templateId     String   @map("template_id") @db.Uuid
+  occurrenceDate DateTime @map("occurrence_date") @db.Date
+  voucherId      String?  @map("voucher_id") @db.Uuid
   /// CREATED (draft made) or FAILED (with the reason; nothing was created).
   status         String
   error          String?
-  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   template RecurringTemplate @relation(fields: [organizationId, templateId], references: [organizationId, id], onDelete: Restrict)
   /// ON DELETE SET NULL (voucher_id) in SQL: a deleted draft keeps its occurrence, so the date is not generated again.
@@ -1361,4 +1367,45 @@ model RecurringOccurrence {
   @@unique([templateId, occurrenceDate])
   @@unique([organizationId, voucherId])
   @@map("recurring_occurrence")
+}
+
+/// Daily cash count status (P2-M8). A reopened count stays as history; a new count is a new row.
+enum DayCloseStatus {
+  SUBMITTED
+  REVIEWED
+  REOPENED
+}
+
+/// Daily cash count of one cash account (P2-M8, ADR-0040). Expected cash comes from the ledger at submission; the
+/// difference is recorded and shown only (N9): nothing here ever posts to the ledger. Rows are append-only history.
+model CashDayClose {
+  id                String         @id @default(uuid(7)) @db.Uuid
+  organizationId    String         @map("organization_id") @db.Uuid
+  accountId         String         @map("account_id") @db.Uuid
+  closeDate         DateTime       @map("close_date") @db.Date
+  status            DayCloseStatus @default(SUBMITTED)
+  expectedAmount    Decimal        @map("expected_amount") @db.Decimal(18, 2)
+  countedAmount     Decimal        @map("counted_amount") @db.Decimal(18, 2)
+  /// counted − expected (database-checked).
+  difference        Decimal        @db.Decimal(18, 2)
+  /// What the ledger held for this account up to the date when the count was made (detects later changes).
+  ledgerFingerprint String         @map("ledger_fingerprint")
+  explanation       String?
+  notes             String?
+  submittedById     String         @map("submitted_by_id") @db.Uuid
+  submittedAt       DateTime       @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  reviewedById      String?        @map("reviewed_by_id") @db.Uuid
+  reviewedAt        DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  reviewNote        String?        @map("review_note")
+  reopenedById      String?        @map("reopened_by_id") @db.Uuid
+  reopenedAt        DateTime?      @map("reopened_at") @db.Timestamptz(3)
+  reopenReason      String?        @map("reopen_reason")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account      Account      @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, accountId, closeDate])
+  @@index([organizationId, closeDate])
+  @@map("cash_day_close")
 }

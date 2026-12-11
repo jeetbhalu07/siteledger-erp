@@ -7,7 +7,8 @@ import { recordAudit } from "../audit/service";
 import { decryptBytes, encryptBytes, sha256Hex } from "../security/crypto";
 import type { RequestInfo } from "../security/request-info";
 import { voucherScope } from "@/modules/vouchers/scope";
-import { FILE_PURPOSES, IMAGE_LIMITS, isFilePurpose, isSiteScoped, isVoucherScoped } from "./purposes";
+import { FILE_PURPOSES, IMAGE_LIMITS, isCashScoped, isFilePurpose, isSiteScoped, isVoucherScoped } from "./purposes";
+import { canSeeMoneyAccount } from "@/modules/cash/access";
 import { MalformedImage, stripImageMetadata, type CleanResult } from "./metadata";
 import { sniffMime } from "./sniff";
 import { storage } from "./storage";
@@ -81,6 +82,17 @@ export async function readFile(auth: AuthContext, attachmentId: string, info?: R
       // Linked: only people with access to that site. Not yet linked: only the person who uploaded it.
       const linked = a.ownerType === "site" && a.ownerId;
       if (linked ? !canAccessSite(auth, a.ownerId!) : a.uploadedById !== auth.userId) throw new AppError("NOT_FOUND");
+    }
+    if (isCashScoped(a.purpose)) {
+      // Linked: only people who can see that cash account. Not yet linked: only the uploader.
+      if (a.ownerType === "cash_day_close" && a.ownerId) {
+        const c = await tx.cashDayClose.findFirst({ where: { id: a.ownerId, organizationId: auth.orgId }, include: { account: { select: { custodianMembershipId: true } } } });
+        if (!c || !canSeeMoneyAccount(auth, c.account)) throw new AppError("NOT_FOUND");
+      } else if (a.uploadedById !== auth.userId) throw new AppError("NOT_FOUND");
+      await recordAudit(tx, {
+        orgId: auth.orgId, actorUserId: auth.userId, action: "file.download", entity: "attachment", entityId: a.id,
+        after: { ownerType: a.ownerType, ownerId: a.ownerId }, ip: info?.ip, userAgent: info?.userAgent, requestId: info?.requestId,
+      });
     }
     if (isVoucherScoped(a.purpose)) {
       // Linked: only people who can see that entry (same rule as the entry itself). Not yet linked: only the uploader.

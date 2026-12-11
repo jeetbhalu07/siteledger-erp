@@ -12,7 +12,7 @@ import {
 import { saveAccount, setAccountStatus } from "@/modules/coa/service";
 import { approveImport, archiveImport, cancelImport, commitImport, remapImport, reviewImport, stageManual } from "@/modules/imports/service";
 import { linkEntryDocuments } from "@/modules/attachments/service";
-import { assertVoucherInScope, payloadSiteIds } from "./scope";
+import { assertCustodyForVoucher, assertVoucherInScope, payloadSiteIds } from "./scope";
 import {
   accountSchema, accountStatusSchema, approveImportSchema, archiveImportSchema, batchIdSchema, entryIdSchema, entryReasonSchema, entryReverseSchema,
   entrySaveSchema, entryUpdateSchema, manualStageSchema, periodLockSchema, periodReopenSchema, quickEntrySchema, remapSchema,
@@ -41,7 +41,7 @@ async function finish(ctx: ActionContext, id: string) {
 
 export const saveEntryAction = defineAction({ schema: entrySaveSchema, permission: "voucher.create" }, async (input, ctx) => {
   checkSites(ctx, input.payload);
-  const v = await createDraft(ctx.tx, actor(ctx), { intent: input.intent, payload: input.payload, clientKey: input.clientKey, allSites: ctx.auth.allSites });
+  const v = await createDraft(ctx.tx, actor(ctx), { intent: input.intent, payload: input.payload, clientKey: input.clientKey, allSites: ctx.auth.allSites, membershipId: ctx.auth.membershipId });
   const status = input.finish && v.status === "DRAFT" ? await finish(ctx, v.id) : v.status;
   done();
   return { id: v.id, status };
@@ -58,7 +58,7 @@ export const saveQuickEntryAction = defineAction({ schema: quickEntrySchema, per
   checkSites(ctx, input.payload);
   const repeatOf = typeof input.payload.repeatOfId === "string" ? input.payload.repeatOfId : null;
   if (repeatOf) await assertVoucherInScope(ctx.tx, ctx.auth, repeatOf);
-  const opts = { allSites: ctx.auth.allSites };
+  const opts = { allSites: ctx.auth.allSites, membershipId: ctx.auth.membershipId };
   await lockClientKey(ctx.tx, ctx.auth.orgId, input.clientKey);
   const known = await ctx.tx.voucher.findFirst({ where: { organizationId: ctx.auth.orgId, clientKey: input.clientKey }, select: { id: true } });
   if (!known && !input.confirmDuplicate) {
@@ -78,7 +78,7 @@ export const saveQuickEntryAction = defineAction({ schema: quickEntrySchema, per
 export const updateEntryAction = defineAction({ schema: entryUpdateSchema, permission: "voucher.create" }, async (input, ctx) => {
   await assertVoucherInScope(ctx.tx, ctx.auth, input.id);
   checkSites(ctx, input.payload);
-  const v = await updateDraft(ctx.tx, actor(ctx), { id: input.id, version: input.version, payload: input.payload, allSites: ctx.auth.allSites });
+  const v = await updateDraft(ctx.tx, actor(ctx), { id: input.id, version: input.version, payload: input.payload, allSites: ctx.auth.allSites, membershipId: ctx.auth.membershipId });
   const status = input.finish ? await finish(ctx, v.id) : v.status;
   done();
   return { id: v.id, status };
@@ -93,6 +93,7 @@ export const submitEntryAction = defineAction({ schema: entryIdSchema, permissio
 
 export const approveEntryAction = defineAction({ schema: entryIdSchema, permission: "voucher.approve" }, async ({ id }, ctx) => {
   await assertVoucherInScope(ctx.tx, ctx.auth, id);
+  await assertCustodyForVoucher(ctx.tx, ctx.auth, id);
   await approveVoucher(ctx.tx, actor(ctx), id);
   done();
   return { id };
@@ -114,6 +115,7 @@ export const cancelEntryAction = defineAction({ schema: entryReasonSchema, permi
 
 export const postEntryAction = defineAction({ schema: entryIdSchema, permission: "voucher.post" }, async ({ id }, ctx) => {
   await assertVoucherInScope(ctx.tx, ctx.auth, id);
+  await assertCustodyForVoucher(ctx.tx, ctx.auth, id);
   await postVoucher(ctx.tx, actor(ctx), id);
   done();
   return { id };
@@ -121,6 +123,7 @@ export const postEntryAction = defineAction({ schema: entryIdSchema, permission:
 
 export const reverseEntryAction = defineAction({ schema: entryReverseSchema, permission: "voucher.reverse", stepUp: true }, async (input, ctx) => {
   await assertVoucherInScope(ctx.tx, ctx.auth, input.id);
+  await assertCustodyForVoucher(ctx.tx, ctx.auth, input.id);
   const rev = await reverseVoucher(ctx.tx, actor(ctx), input);
   done();
   return { number: rev.voucherNumber };
