@@ -4,6 +4,34 @@ Update this at the end of every session. Newest entry on top.
 
 ---
 
+## 2026-12-11 — Session 14: PR #9 merged; Package 5 — offline entry and synchronization
+
+**Merge record (PR #9)**
+- Two pre-merge review fixes after the first approval (`8e4156a`, `f352287`) changed the head, so fresh approval was requested and given for `f352287`. Final checks: head `f352287`, CLEAN, 6/6 checks green (PR run 48756412352, push run 48756399894), clean tree.
+- Merged with a merge commit **`80ed1fd`**; branch `phase-2/rojmel-day-close-cash` kept. Post-merge `main` CI [run 48760080168](https://github.com/jeetbhalu07/siteledger-erp/actions/runs/48760080168) **success** (verify, secrets-scan, images incl. Trivy and smoke). Package 5 started only after that.
+
+**Done (branch `phase-2/offline-entry-sync`, from `80ed1fd`)**
+- Threat model written first: **ADR-0041** (assets on the device, shared phones, stale permissions, duplicates, unknown outcomes, tampered client, service worker, eviction/quota, device loss; behaviour at sign-out, expiry, org switch, suspension). ADR-0035 implementation note.
+- Migration `20261214120000_phase2_offline_sync` (hand-written; Prisma's diff wanted to drop `guard_tx` — not applied): `attachment.client_key` (+ unique per organization), `voucher.client_fingerprint`.
+- Server: `src/modules/offline/{service,fingerprint}.ts` (drafts only via `createDraft`; owner check; advisory-locked submission id; replay returns the same draft; fingerprint conflict refused; closed month / no financial year refused; duplicate check; photos linked once), `src/features/offline/{actions,schemas}.ts` (`defineAction`, `voucher.create`, site check, rate limit), `/api/offline/sync` (same-origin, 401/403/409/422/429, `no-store`); `/api/files` accepts an upload id (repeat → same file; another person's id refused).
+- Browser: `src/lib/offline` (types, IndexedDB/memory store, queue, sync engine with back-off, Web Locks, crash recovery, transport, snapshot); `public/sw.js` (cookie-less offline page + static files only; network-first navigations); web manifest; `OfflineProvider` (owner-scoped, sends at start/reconnect/visible/every 30 s/"Send now", screen-reader announcements); header status pill; guarded sign-out (send now / delete and sign out / cancel) in the user menu and setup page; quick entry saves on the phone when offline or when an online save gets no answer (same id, marked uncertain), keeps the unfinished form, local bill photos (same compression/orientation), "Fix" for refused items; `/entries/offline` list; public `/[locale]/offline` page (own device: waiting entries + form from saved choices).
+- en/gu messages (`offline.*`, 2 errors, 1 file message); docs 05, 10, 11, phase-2-plan, PROGRESS (P2-M10 ticked).
+
+**Tests** (one suite at a time; advisory lock kept)
+- Unit 115 (+21 `phase2-offline.test.ts`: queue isolation, no credentials stored, editability, sign-out, sync engine — lost answer, repeated sync, crash mid-sync, expiry, refusal, duplicate review, photos first with reuse, back-off; fingerprint; snapshot; service-worker cache scope), integration 702 (+13 `phase2-offline-sync.test.ts`, +6 matrix rows), E2E 45 (+6 `phase2e-offline.spec.ts`, Chrome offline emulation): **862 in total**; the matrix makes 495 permission checks.
+- E2E fixes during development (no assertion weakened): the lost-answer journey now holds the network down until it has checked the waiting state (the app had correctly resent on its own); the spec reuses one signed-in session because sign-in is rate-limited per email (10 / 15 min — limit unchanged).
+- Screenshots 48–55 in `docs/screenshots/phase-2/` (360 en/gu light/dark, 1280); older screenshots restored unchanged.
+
+**Status**
+- Browser emulation only: **not** real-device acceptance (PWA install, HTTPS, mobile networks need staging, C-7 deferred, ₹0). IndexedDB is not encrypted by the app (ADR-0041 residual risks). Background sync not used. N9/N10 unchanged and pending owner/CA; contractor organization financially inactive; all test data synthetic. Technical integration is not owner acceptance or CA approval.
+- Outstanding: native Gujarati proofreading (incl. `offline.*`), manual accessibility review, human quick-entry timing, real-device offline test (C-7).
+
+**Next steps**
+1. Owner: review the Package 5 PR and approve its merge (not merged).
+2. Package 6 / Phase 3 only after written authorization.
+
+---
+
 ## 2026-12-11 — Session 13: PR #8 merged; Package 4 — Daily Rojmel, day-end cash counts, supervisor cash
 
 **Merge record (PR #8)**

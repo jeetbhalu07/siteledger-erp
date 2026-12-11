@@ -4,7 +4,8 @@ import { routing } from "./i18n/routing";
 
 const intl = createIntlMiddleware(routing);
 const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
-const PUBLIC_PATHS = new Set(["login"]);
+// "offline": the page shown by the service worker without a connection; it holds no personal data (ADR-0041).
+const PUBLIC_PATHS = new Set(["login", "offline"]);
 
 /**
  * Locale routing + an optimistic redirect to the login page when no session cookie exists.

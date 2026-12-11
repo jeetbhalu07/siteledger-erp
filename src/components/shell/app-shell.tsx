@@ -10,6 +10,8 @@ import { Kbd } from "./kbd";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { StepUpProvider } from "@/components/app/step-up";
+import { OfflineProvider } from "@/components/offline/offline-provider";
+import { OfflineStatus } from "@/components/offline/offline-status";
 import { AppSidebar } from "./app-sidebar";
 import { Breadcrumbs } from "./breadcrumbs";
 import { CommandPalette } from "./command-palette";
@@ -88,6 +90,7 @@ export function AppShell({ data, defaultOpen, children }: { data: ShellData; def
   const [addOpen, setAddOpen] = useState(false);
   return (
     <StepUpProvider totpEnabled={data.user.totpEnabled}>
+      <OfflineProvider owner={{ userId: data.user.id, orgId: data.org.id }} names={{ user: data.user.name, org: data.org.name }}>
       <SidebarProvider defaultOpen={defaultOpen}>
         <a href="#main" className="sr-only z-50 rounded bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
           {t("common.skipToContent")}
@@ -99,6 +102,7 @@ export function AppShell({ data, defaultOpen, children }: { data: ShellData; def
             <Separator orientation="vertical" className="mr-1 hidden h-4 md:block" />
             <Breadcrumbs />
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <OfflineStatus always={data.offlineQueue} />
               <Button
                 variant="outline"
                 size="sm"
@@ -122,6 +126,7 @@ export function AppShell({ data, defaultOpen, children }: { data: ShellData; def
         <CommandPalette data={data} open={searchOpen} onOpenChange={setSearchOpen} />
         <QuickActionsSheet actions={data.quickActions} open={addOpen} onOpenChange={setAddOpen} />
       </SidebarProvider>
+      </OfflineProvider>
     </StepUpProvider>
   );
 }

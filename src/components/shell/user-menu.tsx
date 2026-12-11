@@ -22,7 +22,7 @@ import {
 import { Link, useRouter } from "@/i18n/navigation";
 import { routing, type Locale } from "@/i18n/routing";
 import { setUiModeAction } from "@/features/account/actions";
-import { signOutAction } from "@/features/auth/actions";
+import { useSignOut } from "@/components/offline/sign-out";
 import { useSwitchLocale } from "@/components/app/preference-controls";
 import type { ShellData } from "./types";
 
@@ -38,8 +38,11 @@ export function UserMenu({ data }: { data: ShellData }) {
   const { theme, setTheme } = useTheme();
   const switchLocale = useSwitchLocale(true);
   const [pending, start] = useTransition();
+  const signOut = useSignOut();
 
   return (
+    <>
+    {signOut.dialog}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="rounded-full" aria-label={tn("account")}>
@@ -122,11 +125,12 @@ export function UserMenu({ data }: { data: ShellData }) {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => start(() => signOutAction(locale))} disabled={pending}>
+        <DropdownMenuItem onSelect={() => signOut.request()} disabled={pending || signOut.pending}>
           <LogOut />
           {t("signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }

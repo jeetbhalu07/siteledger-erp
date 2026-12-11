@@ -18,7 +18,7 @@ type Item = { key: string; name: string; status: "working" | "done" | "failed"; 
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-async function compress(file: File): Promise<Blob> {
+export async function compress(file: File): Promise<Blob> {
   if (file.type === "application/pdf") return file;
   let bitmap: ImageBitmap;
   try {
@@ -49,6 +49,12 @@ async function compress(file: File): Promise<Blob> {
   }
   if (!blob) throw new Error("files.failed");
   return blob;
+}
+
+/** A re-encoded photo is a JPEG; an unchanged file (PDF, or a photo already small enough) keeps its own name. */
+export function compressedName(file: File, blob: Blob): string {
+  const isPdf = file.type === "application/pdf";
+  return (isPdf || blob === file ? file.name : `${file.name.replace(/\.[^.]+$/u, "")}.jpg`) || "bill.jpg";
 }
 
 function send(blob: Blob, name: string, purpose: string, onProgress: (pct: number) => void): Promise<{ ok: boolean; id?: string; messageKey?: string }> {
@@ -95,9 +101,7 @@ export function DocumentPicker({ onUploaded, onRemove, disabled, compact, clearD
     patch(item.key, { status: "working", pct: 0, error: undefined });
     try {
       const blob = await compress(item.file);
-      // A re-encoded photo is a JPEG; an unchanged file (PDF, or a photo already small enough) keeps its own name.
-      const name = item.isPdf || blob === item.file ? item.file.name : `${item.file.name.replace(/\.[^.]+$/u, "")}.jpg`;
-      const r = await send(blob, name || "bill.jpg", purpose, (pct) => patch(item.key, { pct }));
+      const r = await send(blob, compressedName(item.file, blob), purpose, (pct) => patch(item.key, { pct }));
       if (!r.ok || !r.id) {
         patch(item.key, { status: "failed", error: r.messageKey ?? "files.failed" });
         return;

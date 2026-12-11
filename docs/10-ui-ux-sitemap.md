@@ -48,6 +48,14 @@ Mode is a per-user preference; the permission `ui.advanced` decides whether the 
 > - "Record"/"Send for approval"/"Save draft" follow permissions and the approval policy; unapproved categories save drafts only.
 > - Same-day duplicates (amount, site, party, category) ask before saving. "My recent entries" offers Repeat, which opens a new draft dated today.
 > - Not yet: offline queue (PR 5), photo capture (PR 3), undo toast. Machine time 0.18 s in E2E; the human target is unverified.
+>
+> **Phase 2 Package 5 as built (2026-12-11, ADR-0035, ADR-0041).** Offline quick entry.
+> - No connection (or no answer from the office): the quick-entry form shows a banner and a single "Save on this phone" button; bill photos are compressed and kept on the phone. Nothing is recorded offline; every saved entry reaches the office as a **draft**. No new required fields.
+> - The unfinished form is kept on the device and brought back after a reload or a closed browser ("Start fresh" clears it).
+> - `/entries/offline` "Saved on this phone": needs attention (not accepted, with the office's reason; possible duplicate with links and "Save anyway"; sign in needed), waiting to send, sent (link to the draft; "Clear sent"); "Send now"; delete with confirmation (a stronger warning when the last try got no answer); "Fix" only after a definite refusal; "This is my own phone" switch with the shared-device warning.
+> - Header pill: Offline / n waiting / n need attention (links to the list); screen-reader announcements for offline, back online, sent and attention.
+> - `/[locale]/offline` (public, shown by the service worker without a connection): on a device marked as its owner's, their waiting entries and the entry form from saved choices; otherwise only "you are offline".
+> - Sign-out with unsent entries asks: send now / delete n entries and sign out / cancel.
 
 ### One-click attendance
 Site → date (today) → list of yesterday's workers, all pre-marked Present → tap a worker to cycle Present → Half → Absent; long-press for OT hours → **Save**. Running total of workers and today's labour cost shown. "Add worker" quick-register inline. Conflict badge if a worker is already marked at another site today.

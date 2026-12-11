@@ -421,6 +421,12 @@ Migration `20261213120000_phase2_rojmel_day_close_cash_custody` (ADR-0037, ADR-0
 - Permissions `rojmel.read`, `cash.close`, `cash.close.review` granted to existing system roles (supervisor: read + count; accountant/owner/super admin: all three).
 - Migrations `20261213130000_phase2_cash_count_never_posts` and `20261213140000_phase2_cash_count_guard_hardening` (N9): table `guard_tx (xid xid8, kind cash_count|posting)` — RLS on, no grants to the app role, written only by SECURITY DEFINER triggers; `cash_day_close_mark_tx` marks a count's transaction, `cash_day_close_no_posting` refuses a count in a transaction that made entries, `journal_entry_no_cash_count`, `journal_line_no_cash_count`, `voucher_no_cash_count` refuse entries in a count's transaction (and mark theirs). `verify:db` checks the triggers and the app role's lack of access.
 
+## Phase 2 Package 5 implementation note (2026-12-11)
+Migration `20261214120000_phase2_offline_sync` (ADR-0041), hand-written (Prisma's diff also proposes dropping the N9 table `guard_tx`, which is not in the Prisma schema — never apply that):
+- `attachment.client_key UUID NULL` with `UNIQUE (organization_id, client_key)`: the upload id chosen by the browser queue; a repeated upload with it returns the same file (only to the person who uploaded it).
+- `voucher.client_fingerprint TEXT NULL`: SHA-256 of the first offline submission under a `client_key` (kind, payload, photo set). A resend must match it, otherwise `voucher_key_conflict`. Written once, in the transaction that creates the draft. Online entries leave it NULL (their resends are checked by kind, as before).
+- No new table, no RLS change: both columns sit on tables already under `tenant_isolation`; `verify:db` coverage is unchanged (39 tables).
+
 ## DB-level safeguards (raw SQL migrations)
 1. `journal_line` CHECK: non-negative, exactly one side non-zero.
 2. Deferred constraint trigger `trg_entry_balanced`: per `entry_id`, `SUM(debit) = SUM(credit)` and ≥ 2 lines.

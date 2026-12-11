@@ -8,7 +8,8 @@ import { requestInfoFrom } from "@/server/security/request-info";
 import { hitRateLimit } from "@/server/security/rate-limit";
 import { logger } from "@/server/logger";
 
-const STATUS: Record<string, number> = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, VALIDATION: 422, RATE_LIMITED: 429 };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const STATUS: Record<string, number> = { UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, VALIDATION: 422, RATE_LIMITED: 429 };
 
 export async function POST(request: Request) {
   try {
@@ -23,11 +24,15 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const file = form.get("file");
     const purpose = String(form.get("purpose") ?? "");
+    // Optional upload id from the offline queue (ADR-0041): a repeat returns the same file instead of a copy.
+    const rawKey = form.get("clientKey");
+    const clientKey = typeof rawKey === "string" && rawKey ? rawKey : null;
+    if (clientKey !== null && !UUID.test(clientKey)) throw new AppError("VALIDATION", "files.badType");
     if (!(file instanceof File)) throw new AppError("VALIDATION", "files.badType");
     if (file.size > MAX_UPLOAD_BYTES) throw new AppError("VALIDATION", "files.tooLarge");
     const result = await uploadFile(
       ctx.auth,
-      { purpose, fileName: file.name, bytes: Buffer.from(await file.arrayBuffer()) },
+      { purpose, fileName: file.name, bytes: Buffer.from(await file.arrayBuffer()), clientKey },
       requestInfoFrom(request.headers),
     );
     return NextResponse.json({ ok: true, data: result }, { status: 201 });

@@ -22,13 +22,31 @@ function safeFileName(name: string): string {
   return (cleaned || "file").slice(0, 150);
 }
 
-export type UploadInput = { purpose: string; fileName: string; bytes: Buffer };
+/** `clientKey` (Package 5, ADR-0041): an id chosen by the browser so that a repeated upload returns the same file. */
+export type UploadInput = { purpose: string; fileName: string; bytes: Buffer; clientKey?: string | null };
+
+type Uploaded = { id: string; mime: string; size: number; fileName: string };
+
+/** The file already stored under this upload id, if it is the caller's own; someone else's id is refused. */
+async function priorUpload(auth: AuthContext, clientKey: string): Promise<Uploaded | null> {
+  const prior = await withTenantTx({ orgId: auth.orgId, userId: auth.userId }, (tx) =>
+    tx.attachment.findFirst({ where: { organizationId: auth.orgId, clientKey }, select: { id: true, mime: true, size: true, fileName: true, uploadedById: true, deletedAt: true } }));
+  if (!prior) return null;
+  if (prior.uploadedById !== auth.userId || prior.deletedAt) throw new AppError("CONFLICT", "files.keyConflict");
+  return { id: prior.id, mime: prior.mime, size: prior.size, fileName: prior.fileName };
+}
+
+const isUniqueViolation = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002";
 
 /** Validates (permission, size, real type), encrypts, stores and records an attachment. */
 export async function uploadFile(auth: AuthContext, input: UploadInput, info: RequestInfo) {
   if (!isFilePurpose(input.purpose)) throw new AppError("VALIDATION", "files.badType");
   const rule = FILE_PURPOSES[input.purpose];
   authorize(auth, rule.upload);
+  if (input.clientKey) {
+    const prior = await priorUpload(auth, input.clientKey);
+    if (prior) return prior;
+  }
   if (input.bytes.length === 0 || input.bytes.length > rule.maxBytes) throw new AppError("VALIDATION", "files.tooLarge");
   const mime = sniffMime(input.bytes);
   if (!mime || !(rule.types as readonly string[]).includes(mime)) throw new AppError("VALIDATION", "files.badType");
@@ -55,7 +73,7 @@ export async function uploadFile(auth: AuthContext, input: UploadInput, info: Re
         data: {
           id, organizationId: auth.orgId, purpose: input.purpose, storageKey: key,
           fileName: safeFileName(input.fileName), mime, size: bytes.length,
-          sha256: sha256Hex(bytes), uploadedById: auth.userId, takenAt: clean.takenAt,
+          sha256: sha256Hex(bytes), uploadedById: auth.userId, takenAt: clean.takenAt, clientKey: input.clientKey ?? null,
         },
       });
       await recordAudit(tx, {
@@ -67,6 +85,11 @@ export async function uploadFile(auth: AuthContext, input: UploadInput, info: Re
     });
   } catch (e) {
     await storage().delete(key).catch(() => undefined);
+    // Two uploads with the same id at once: the second finds the first one's file.
+    if (input.clientKey && isUniqueViolation(e)) {
+      const prior = await priorUpload(auth, input.clientKey);
+      if (prior) return prior;
+    }
     throw e;
   }
 }
