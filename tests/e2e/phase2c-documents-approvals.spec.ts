@@ -147,8 +147,10 @@ test("supervisor on a phone: bill photo first, sent for approval; location and c
   await expect(card.getByText("1 document")).toBeVisible();
   approvedUrl = (await card.getByRole("link").first().getAttribute("href"))!;
   await op.goto(approvedUrl);
-  await expect(op.getByText("Bills and receipts")).toBeVisible();
-  const href = (await op.getByRole("link", { name: "Open bill-cement.jpg" }).getAttribute("href"))!;
+  // Streaming can briefly leave a hidden copy of the card outside <main>: look only at the visible page content.
+  const main = op.locator("main");
+  await expect(main.getByText("Bills and receipts").filter({ visible: true })).toBeVisible();
+  const href = (await main.getByRole("link", { name: "Open bill-cement.jpg" }).filter({ visible: true }).getAttribute("href"))!;
   const res = await op.request.get(href);
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toBe("image/jpeg");
@@ -156,7 +158,7 @@ test("supervisor on a phone: bill photo first, sent for approval; location and c
   expect(body).not.toContain(FAKE_GPS_MARKER);
   expect(body).not.toContain(FAKE_CAMERA);
   // Kept: when the photo was taken (shown with the document).
-  await expect(op.getByText("Photo taken 01-12-2026")).toBeVisible();
+  await expect(main.getByText("Photo taken 01-12-2026").filter({ visible: true })).toBeVisible();
   await octx.close();
 });
 
