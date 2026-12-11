@@ -150,7 +150,7 @@ test("admin journey: 2FA sign-in, users, step-up, roles, audit, system, isolatio
   await page.locator("#logo-file").setInputFiles({
     name: "logo.png",
     mimeType: "image/png",
-    buffer: Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cf000000020001e221bc330000000049454e44ae426082", "hex"),
+    buffer: Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c6360000200000500017a5eab3f0000000049454e44ae426082", "hex"),
   });
   await expect(page.getByText("Organization updated.")).toBeVisible();
   await expect(page.getByRole("img", { name: "Logo" })).toBeVisible();

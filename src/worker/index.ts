@@ -6,7 +6,7 @@ import { PgBoss } from "pg-boss";
 import { env } from "@/server/env";
 import { logger } from "@/server/logger";
 import { JOB_SCHEMA, QUEUES } from "@/server/jobs/queues";
-import { runAuditVerify, runCleanup } from "@/server/jobs/handlers";
+import { runAuditVerify, runCleanup, runRecurringDrafts } from "@/server/jobs/handlers";
 
 async function main() {
   const boss = new PgBoss({
@@ -25,6 +25,9 @@ async function main() {
   });
   await boss.work(QUEUES.cleanup, async () => {
     await runCleanup();
+  });
+  await boss.work(QUEUES.recurringDrafts, async () => {
+    await runRecurringDrafts();
   });
   logger.info("worker started");
 

@@ -10,6 +10,8 @@ import { isMoneyGroup, isOwnerFundingGroup } from "@/modules/coa/groups";
 import { ownerRole, resolveRole } from "@/modules/coa/service";
 import { assertAccountingActive, auditBase, getPolicy, getProfile, getSetupStatus } from "@/modules/setup/service";
 import { categoryForEntry } from "@/modules/categories/service";
+import { approvalFingerprint, approvalNeedsFor, type ApprovalNeeds } from "@/modules/approvals/service";
+import { countEntryDocuments } from "@/modules/attachments/service";
 import { INTENTS, intentPayloads, isIntentKey, type IntentKey, type PaymentMode } from "./intents";
 
 type Line = { accountId: string; debit: string; credit: string; siteId: string | null; narration: string | null };
@@ -160,7 +162,7 @@ export async function lockClientKey(tx: Tx, orgId: string, clientKey: string) {
 
 export const draftInput = z.object({ intent: z.string(), payload: z.unknown() });
 
-export async function createDraft(tx: Tx, actor: Actor, input: { intent: string; payload: unknown; clientKey?: string | null; allSites?: boolean }) {
+export async function createDraft(tx: Tx, actor: Actor, input: { intent: string; payload: unknown; clientKey?: string | null; allSites?: boolean; recurringTemplateId?: string | null }) {
   if (!isIntentKey(input.intent)) throw new AppError("VALIDATION", "voucher_intent_unknown");
   if (input.clientKey) {
     await lockClientKey(tx, actor.orgId, input.clientKey);
@@ -179,6 +181,7 @@ export async function createDraft(tx: Tx, actor: Actor, input: { intent: string;
       organizationId: actor.orgId, bookId: book.id, voucherType: INTENTS[input.intent].voucherType, intent: input.intent,
       voucherDate: new Date(`${built.header.voucherDate}T00:00:00.000Z`), narration: built.header.narration, counterparty: built.header.counterparty,
       referenceNo: built.header.referenceNo, totalAmount: total, createdById: actor.userId, clientKey: input.clientKey ?? null, ...built.meta,
+      recurringTemplateId: input.recurringTemplateId ?? null,
       lines: { create: built.lines.map((l, i) => ({ lineNo: i + 1, ...l })) },
     },
   });
@@ -206,31 +209,54 @@ export async function updateDraft(tx: Tx, actor: Actor, input: { id: string; ver
   return updated;
 }
 
+/** Whether the organization policy asks for approval of every entry (rules may add more; see voucherApprovalNeeds). */
 export async function approvalRequired(tx: Tx, orgId: string) {
   return (await getPolicy(tx, orgId, "approval.vouchers"))?.required === true;
 }
 
+/** Whether this entry needs approval (policy or a matching rule) and whether a document must be attached first. */
+export async function voucherApprovalNeeds(tx: Tx, orgId: string, id: string): Promise<ApprovalNeeds> {
+  return approvalNeedsFor(tx, orgId, await load(tx, orgId, id));
+}
+
+async function assertDocuments(tx: Tx, orgId: string, id: string, needs: ApprovalNeeds) {
+  if (needs.requireDocument && (await countEntryDocuments(tx, orgId, id)) === 0) throw new AppError("CONFLICT", "approval_document_required");
+}
+
+async function lockVoucher(tx: Tx, orgId: string, id: string) {
+  await tx.$queryRaw`SELECT id FROM voucher WHERE organization_id = ${orgId}::uuid AND id = ${id}::uuid FOR UPDATE`;
+}
+
 export async function submitVoucher(tx: Tx, actor: Actor, id: string) {
+  await lockVoucher(tx, actor.orgId, id);
   const v = await load(tx, actor.orgId, id);
   if (v.status !== "DRAFT") throw new AppError("CONFLICT", "voucher_not_draft");
-  if (!(await approvalRequired(tx, actor.orgId))) throw new AppError("CONFLICT", "voucher_approval_not_required");
+  const needs = await approvalNeedsFor(tx, actor.orgId, v);
+  if (!needs.required) throw new AppError("CONFLICT", "voucher_approval_not_required");
+  await assertDocuments(tx, actor.orgId, id, needs);
   await tx.voucher.update({ where: { id }, data: { status: "PENDING_APPROVAL", submittedById: actor.userId, submittedAt: new Date(), version: { increment: 1 } } });
-  await recordAudit(tx, { ...auditBase(actor), action: "voucher.submit", entity: "voucher", entityId: id });
+  await recordAudit(tx, { ...auditBase(actor), action: "voucher.submit", entity: "voucher", entityId: id, after: { byPolicy: needs.byPolicy, rules: needs.rules.map((r) => r.name) } });
 }
 
 export async function approveVoucher(tx: Tx, actor: Actor, id: string) {
+  await lockVoucher(tx, actor.orgId, id);
   const v = await load(tx, actor.orgId, id);
   if (v.status !== "PENDING_APPROVAL") throw new AppError("CONFLICT", "voucher_not_pending");
-  // Segregation of duties: the person who prepared an entry does not approve it.
-  if (v.createdById === actor.userId) throw new AppError("FORBIDDEN", "voucher_self_approval");
-  await tx.voucher.update({ where: { id }, data: { status: "APPROVED", approvedById: actor.userId, approvedAt: new Date(), version: { increment: 1 } } });
-  await recordAudit(tx, { ...auditBase(actor), action: "voucher.approve", entity: "voucher", entityId: id });
+  // Segregation of duties: the person who prepared an entry (or sent it) does not approve it. The DB checks it too.
+  if (v.createdById === actor.userId || v.submittedById === actor.userId) throw new AppError("FORBIDDEN", "voucher_self_approval");
+  await assertDocuments(tx, actor.orgId, id, await approvalNeedsFor(tx, actor.orgId, v));
+  await tx.voucher.update({
+    where: { id }, data: { status: "APPROVED", approvedById: actor.userId, approvedAt: new Date(), approvedFingerprint: approvalFingerprint(v), version: { increment: 1 } },
+  });
+  await recordAudit(tx, { ...auditBase(actor), action: "voucher.approve", entity: "voucher", entityId: id, after: { total: moneyString(v.totalAmount) } });
 }
 
 export async function returnToDraft(tx: Tx, actor: Actor, id: string, reason: string) {
+  await lockVoucher(tx, actor.orgId, id);
   const v = await load(tx, actor.orgId, id);
   if (v.status !== "PENDING_APPROVAL" && v.status !== "APPROVED") throw new AppError("CONFLICT", "voucher_not_pending");
-  await tx.voucher.update({ where: { id }, data: { status: "DRAFT", approvedById: null, approvedAt: null, version: { increment: 1 } } });
+  // Back to a draft clears the approval: after any change it must be approved again.
+  await tx.voucher.update({ where: { id }, data: { status: "DRAFT", approvedById: null, approvedAt: null, approvedFingerprint: null, version: { increment: 1 } } });
   await recordAudit(tx, { ...auditBase(actor), action: "voucher.return", entity: "voucher", entityId: id, after: { reason } });
 }
 
@@ -261,9 +287,13 @@ export async function postVoucher(tx: Tx, actor: Actor, id: string, opts: { open
     if (!c.isActive) throw new AppError("CONFLICT", "category_inactive");
     if (!v.lines.some((l) => l.accountId === c.accountId)) throw new AppError("CONFLICT", "category_account_mismatch");
   }
-  const needsApproval = await approvalRequired(tx, actor.orgId);
-  if (needsApproval && v.status !== "APPROVED") throw new AppError("CONFLICT", "voucher_needs_approval");
-  if (!needsApproval && !["DRAFT", "APPROVED"].includes(v.status)) throw new AppError("CONFLICT", "voucher_not_draft");
+  const needs = await approvalNeedsFor(tx, actor.orgId, v);
+  if (needs.required && v.status !== "APPROVED") throw new AppError("CONFLICT", "voucher_needs_approval");
+  if (!needs.required && !["DRAFT", "APPROVED"].includes(v.status)) throw new AppError("CONFLICT", "voucher_not_draft");
+  // Stale approval guard: the approval covers exactly these figures. (Entries approved before P2-M7 have no fingerprint;
+  // their lines were already frozen by voucher_line_guard.)
+  if (v.status === "APPROVED" && v.approvedFingerprint && v.approvedFingerprint !== approvalFingerprint(v)) throw new AppError("CONFLICT", "voucher_approval_stale");
+  await assertDocuments(tx, actor.orgId, id, needs);
   const def = isIntentKey(v.intent) ? INTENTS[v.intent] : { voucherType: "OPENING" as const, affectsPnl: true };
   const posted = await postEntry(tx, actor, {
     entryDate: toYmd(v.voucherDate), voucherType: def.voucherType, intent: v.intent, affectsPnl: def.affectsPnl,
@@ -340,7 +370,7 @@ export async function findPossibleDuplicates(tx: Tx, orgId: string, intent: stri
  * approval; otherwise it is recorded through the ledger engine (postVoucher re-checks activation, gates and the period).
  */
 export async function finishVoucher(tx: Tx, actor: Actor, id: string): Promise<"POSTED" | "PENDING_APPROVAL"> {
-  if (await approvalRequired(tx, actor.orgId)) {
+  if ((await voucherApprovalNeeds(tx, actor.orgId, id)).required) {
     await submitVoucher(tx, actor, id);
     return "PENDING_APPROVAL";
   }

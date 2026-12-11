@@ -407,6 +407,13 @@ Migration `20261211120000_phase2_categories_budgets`:
 - Triggers: `entry_category_mapping`, `site_budget_revision_freeze`, `site_budget_line_guard`, and the `keep_master_record` guards. CHECKs: approved category has approver, budget SoD, non-negative amounts.
 - `site_supervisor` gains `voucher.read`, `voucher.create`.
 
+## Phase 2 Package 3 implementation note (2026-12-10)
+Migration `20261212120000_phase2_attachments_approvals_recurring` (ADR-0039):
+- `approval_rule` (organization, name, intent?, min_amount NUMERIC(18,2)? > 0, category?, site?, require_document, is_active, version); RLS; no delete.
+- `recurring_template` (name, intent MONEY_OUT|MONEY_IN, payload JSON = quick-entry payload without the date, site?, frequency MONTHLY|WEEKLY, day_of_month | weekday, start/end/next_run date, status ACTIVE|PAUSED|ENDED, created_by = preparer, version); `recurring_occurrence` (template, occurrence_date, voucher? ON DELETE SET NULL, status CREATED|FAILED, error) UNIQUE (template, date) and UNIQUE (voucher).
+- `voucher.approved_fingerprint`, `voucher.recurring_template_id`; `attachment.taken_at`.
+- CHECK `voucher_approval_sod` (approved by someone other than the creator; only imported opening balances exempt); trigger `voucher_import_provenance` (import batch set only at creation, only on an opening balance from an APPROVED batch, never changed, approved only by the batch approver); unique `voucher_import_batch_unique`; trigger `voucher_approval_freeze` (money details frozen while pending/approved); trigger `attachment_entry_guard` (an entry's documents are kept once it is no longer a draft); SECURITY DEFINER `recurring_due(date)` for the worker.
+
 ## DB-level safeguards (raw SQL migrations)
 1. `journal_line` CHECK: non-negative, exactly one side non-zero.
 2. Deferred constraint trigger `trg_entry_balanced`: per `entry_id`, `SUM(debit) = SUM(credit)` and ≥ 2 lines.

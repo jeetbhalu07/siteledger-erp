@@ -245,7 +245,8 @@ test("data-entry user: simple view, drafts only, no reports, no accounting words
   await signIn(page, c.email, c.password);
   await expect(page.getByRole("heading", { name: /Welcome/u })).toBeVisible();
   await page.goto("/en/entries/new?intent=MONEY_OUT");
-  await expect(page.getByText(/You can save drafts/u)).toBeVisible();
+  // A hidden copy of the previous route can still be in the page while navigating: check the visible one.
+  await expect(page.getByText(/You can save drafts/u).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Record" })).toHaveCount(0);
   await page.getByLabel("Amount").filter({ visible: true }).fill("350");
   await pick(page, "Paid from", "Cash – office");

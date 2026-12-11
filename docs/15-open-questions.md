@@ -21,7 +21,7 @@ Version 2 (2026-12-08). Each of the original 23 questions is classified:
 | 9 | Supervisor imprest cash | ⚙️ Safe default | Yes, one cash account per supervisor, can be turned off | Phase 2 |
 | 10 | Salaried staff / PF-ESI | ✅ Monthly wage type confirmed / ⚙️ PF-ESI out of scope | Monthly wage type in MVP; statutory payroll on the backlog | — |
 | 11 | Material flow and stock counts | ⚙️ Safe default | Both routes (store and direct to site); consumption either entered or derived from a count | Phase 5 |
-| 12 | Approval limits | ⚙️ Safe default | Rule-based, values set in setup; until then, nothing requires approval except reversals and closures | Phase 2 |
+| 12 | Approval limits | ⚙️ Safe default | Rule-based, values set in setup; until then, nothing requires approval except reversals and closures. **Mechanism built (Package 3, `/settings/approvals`); no rules seeded — amounts, categories, sites and the bill requirement remain the owner's decision** | Phase 2 |
 | 13 | Overhead allocation method | ⚙️ Safe default | Reporting overlay only (no postings) → DIRECT_COST default, switchable at any time | Phase 8 |
 | 14 | Go-live date and opening balances | 🛑 Critical (business) | See C-6 | Before go-live (Phase 10); import format in Phase 1 |
 | 15 | CA / Tally export | ⚙️ Safe default | Excel exports in the MVP; Tally XML on the backlog. **Recommended: a CA review of the CoA templates** (C-1) | Phase 1 review |

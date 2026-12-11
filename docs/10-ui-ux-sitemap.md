@@ -67,6 +67,8 @@ Native camera capture (`<input capture>`), client-side compression (WebP/JPEG ‚â
 ### Recent & favourites
 Home shows "Recent (mine)" with ‚≠ê repeat; pinned categories; "Same as yesterday" for recurring site costs.
 
+Package 3 (2026-12-10): quick entry shows "Bill photo (optional)" first (Take photo / Choose file, preview, progress, retry); the optional photo adds no required field. When an approval rule needs a bill, the send button appears only after one is attached. New pages: `/approvals` (approvers), `/settings/approvals` (owner), `/entries/recurring` (owner, accountant); entry detail has "Bills and receipts".
+
 ## 3. Sitemap
 ```
 /login  /setup (first-run wizard: company, legal structure, owners, GST/TDS, FY, cash/bank, users)

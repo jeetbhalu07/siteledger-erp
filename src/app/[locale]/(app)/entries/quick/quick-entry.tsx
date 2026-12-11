@@ -11,6 +11,8 @@ import type { QuickEntryData } from "@/features/accounting/quick";
 import { formatINR } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useRunAction } from "@/components/app/use-run-action";
+import { DocumentPicker } from "@/components/app/document-picker";
+import { ruleMatches } from "@/modules/approvals/match";
 import { useMessage } from "@/components/app/use-message";
 import { NativeSelect, TextField, applyFieldErrors } from "@/components/app/form-bits";
 import { Amount } from "@/components/app/amount";
@@ -59,6 +61,8 @@ export function QuickEntry({ data, initialKind }: { data: QuickEntryData; initia
   const [showAll, setShowAll] = useState(false);
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [lastFinish, setLastFinish] = useState(false);
+  // Bill photos uploaded before saving (photo-first); linked to the entry when it is saved.
+  const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
 
   const accountFor = (mode: Mode) => {
     const cash = data.money.filter((m) => m.kind === "cash");
@@ -88,8 +92,17 @@ export function QuickEntry({ data, initialKind }: { data: QuickEntryData; initia
   const shown = showAll ? cats : cats.slice(0, data.chips);
   const chosen = data.categories.find((c) => c.id === v.categoryId) ?? null;
   const moneyList = v.paymentMode === "CASH" ? data.money.filter((m) => m.kind === "cash") : v.paymentMode === "OTHER" ? data.money : data.money.filter((m) => m.kind === "bank");
+  // Which approval rules this entry would meet (the server decides again on save).
+  const amountNow = cleanAmount(v.amount);
+  const facts = {
+    intent: INTENT[kind], totalAmount: /^\d{1,16}(\.\d{1,2})?$/u.test(amountNow) ? amountNow : "0",
+    categoryId: kind === "TRANSFER" ? null : v.categoryId || null, siteId: kind === "TRANSFER" ? null : v.siteId || null, lines: [],
+  };
+  const matched = data.approvalHints.rules.filter((r) => ruleMatches(r, facts));
+  const needsApproval = data.approvalHints.byPolicy || matched.length > 0;
+  const needsDocument = matched.some((r) => r.requireDocument) && attachmentIds.length === 0;
   // Recording needs an approved category; a draft category can still be saved as a draft entry.
-  const canFinish = data.canFinish && (kind === "TRANSFER" || !chosen || chosen.approved);
+  const canFinish = data.canFinish && (needsApproval || data.canPost) && (kind === "TRANSFER" || !chosen || chosen.approved) && !needsDocument;
 
   function switchKind(k: Kind) {
     setKind(k);
@@ -109,7 +122,7 @@ export function QuickEntry({ data, initialKind }: { data: QuickEntryData; initia
       return;
     }
     setLastFinish(finish);
-    const r = await run(() => saveQuickEntryAction({ intent: INTENT[kind], payload: payload(x), clientKey, finish: finish && canFinish, confirmDuplicate }));
+    const r = await run(() => saveQuickEntryAction({ intent: INTENT[kind], payload: payload(x), clientKey, finish: finish && canFinish, confirmDuplicate, attachmentIds }));
     if (!r.ok) {
       applyFieldErrors(r, form.setError);
       return;
@@ -123,6 +136,7 @@ export function QuickEntry({ data, initialKind }: { data: QuickEntryData; initia
     // Next entry: keep kind, date, site, payment mode and account; new key; no repeat link.
     setClientKey(crypto.randomUUID());
     setRepeatOfId(null);
+    setAttachmentIds([]);
     form.reset({ ...x, amount: "", categoryId: "", partyId: "", narration: "" });
     amountRef.current?.focus();
     if (repeat) router.replace("/entries/quick");
@@ -147,6 +161,15 @@ export function QuickEntry({ data, initialKind }: { data: QuickEntryData; initia
             </button>
           ))}
         </div>
+
+        {data.canAttach ? (
+          <section className="grid gap-2" aria-labelledby={`${uid}-bill`}>
+            <h2 id={`${uid}-bill`} className="text-sm font-medium">{t("billPhoto")} <span className="font-normal text-muted-foreground">{t("optional")}</span></h2>
+            <DocumentPicker key={clientKey} compact
+              onUploaded={(id) => { setAttachmentIds((xs) => [...xs, id]); return true; }}
+              onRemove={(id) => setAttachmentIds((xs) => xs.filter((x) => x !== id))} />
+          </section>
+        ) : null}
 
         <TextField id={`${uid}-amount`} label={te("amount")} error={e.amount?.message}>
           <div className="relative">
@@ -252,13 +275,16 @@ export function QuickEntry({ data, initialKind }: { data: QuickEntryData; initia
 
         {e._?.message ? <p role="alert" className="text-sm text-destructive">{msg(e._.message)}</p> : null}
         {!data.canFinish ? <p className="text-sm text-muted-foreground">{data.activated ? te("draftOnlyNoPermission") : te("draftOnlyNotActive")}</p>
-          : !canFinish ? <p className="text-sm text-muted-foreground">{t("draftOnlyCategory")}</p> : null}
+          : needsDocument ? <p className="text-sm font-medium">{t("needsBill")}</p>
+          : chosen && !chosen.approved && kind !== "TRANSFER" ? <p className="text-sm text-muted-foreground">{t("draftOnlyCategory")}</p>
+          : !canFinish ? <p className="text-sm text-muted-foreground">{te("draftOnlyNoPermission")}</p>
+          : needsApproval ? <p className="text-sm text-muted-foreground">{t("willNeedApproval")}</p> : null}
 
         <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-1 flex flex-col-reverse gap-2 bg-background/95 px-1 py-2 backdrop-blur sm:static sm:flex-row sm:bg-transparent sm:p-0">
           {canFinish ? (
             <>
               <Button type="button" variant="outline" disabled={pending} onClick={(ev) => void save(false)(ev)}>{te("saveDraft")}</Button>
-              <Button type="submit" size="lg" disabled={pending}>{pending ? tc("saving") : data.needsApproval ? te("sendForApproval") : te("record")}</Button>
+              <Button type="submit" size="lg" disabled={pending}>{pending ? tc("saving") : needsApproval ? te("sendForApproval") : te("record")}</Button>
             </>
           ) : (
             <Button type="button" size="lg" disabled={pending} onClick={(ev) => void save(false)(ev)}>{pending ? tc("saving") : te("saveDraft")}</Button>

@@ -1,5 +1,8 @@
 import "server-only";
-import { db } from "../db";
+import { randomUUID } from "node:crypto";
+import { db, withTenantTx } from "../db";
+import { istDateString } from "@/lib/dates";
+import { generateDueDrafts } from "@/modules/recurring/service";
 import { verifyAllAuditChains } from "../audit/service";
 import { purgeRateLimits } from "../security/rate-limit";
 import { logger } from "../logger";
@@ -46,5 +49,31 @@ export async function runCleanup() {
       purgeRateLimits(new Date(now - day)),
     ]);
     return { ok: true, sessions: sessions.count, challenges: challenges.count, rateLimits };
+  });
+}
+
+/**
+ * Turns due recurring templates into draft entries (P2-M7). Each template runs in its own organization transaction;
+ * one failing template does not stop the others, and the job fails at the end (so pg-boss retries) if any did.
+ * Re-running is safe: every date is made at most once.
+ */
+export async function runRecurringDrafts(today = istDateString(new Date())) {
+  return recordRun("RECURRING_DRAFTS", async () => {
+    const due = await db.$queryRaw<{ organization_id: string; template_id: string; created_by_id: string }[]>`SELECT * FROM recurring_due(${today}::date)`;
+    const requestId = randomUUID();
+    let created = 0, failed = 0, skipped = 0;
+    const errors: { templateId: string; error: string }[] = [];
+    for (const d of due) {
+      try {
+        const r = await withTenantTx({ orgId: d.organization_id, userId: d.created_by_id }, (tx) => generateDueDrafts(tx, d.organization_id, d.template_id, today, { requestId }), { timeout: 60_000 });
+        created += r.created; failed += r.failed; skipped += r.skipped;
+      } catch (e) {
+        errors.push({ templateId: d.template_id, error: e instanceof Error ? e.message.slice(0, 200) : "error" });
+      }
+    }
+    if (errors.length) logger.error({ errors }, "recurring drafts: some templates failed");
+    const details = { ok: errors.length === 0, today, templates: due.length, created, failed, skipped, errors };
+    if (errors.length) throw Object.assign(new Error("recurring drafts: some templates failed"), { details });
+    return details;
   });
 }

@@ -6,7 +6,8 @@ import { istDateString } from "@/lib/dates";
 import { moneyString } from "@/lib/money";
 import { isMoneyGroup } from "@/modules/coa/groups";
 import { getSetupStatus } from "@/modules/setup/service";
-import { approvalRequired, intentAvailability, payloadFromVoucher } from "@/modules/vouchers/service";
+import { intentAvailability, payloadFromVoucher } from "@/modules/vouchers/service";
+import { approvalHints } from "@/modules/approvals/service";
 import { voucherScope } from "./scope";
 
 /** How many category buttons and recent entries the quick-entry screen shows (a display choice, not a business rule). */
@@ -23,7 +24,7 @@ export async function quickEntryData(ctx: RequestContext, opts: { repeatId?: str
   return withTenantTx({ orgId: ctx.auth.orgId, userId: ctx.auth.userId }, async (tx) => {
     const orgId = ctx.auth.orgId;
     const siteWhere = ctx.auth.allSites ? {} : { id: { in: [...ctx.auth.siteIds] } };
-    const [accounts, sites, categories, parties, setup, avail, needsApproval, mine] = await Promise.all([
+    const [accounts, sites, categories, parties, setup, avail, hints, mine] = await Promise.all([
       tx.account.findMany({ where: { organizationId: orgId, status: "ACTIVE", isGroup: false, book: { kind: "BUSINESS" } }, orderBy: { code: "asc" },
         select: { id: true, code: true, name: true, nameGu: true, groupKey: true } }),
       tx.site.findMany({ where: { organizationId: orgId, status: { in: ["UPCOMING", "ACTIVE", "ON_HOLD"] }, ...siteWhere }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, nameGu: true } }),
@@ -33,7 +34,7 @@ export async function quickEntryData(ctx: RequestContext, opts: { repeatId?: str
         select: { id: true, name: true, nameGu: true, direction: true, status: true, requiresSite: true },
       }),
       tx.party.findMany({ where: { organizationId: orgId, isActive: true }, orderBy: { name: "asc" }, take: 500, select: { id: true, code: true, name: true, nameGu: true, kinds: true } }),
-      getSetupStatus(tx, orgId), intentAvailability(tx, orgId), approvalRequired(tx, orgId),
+      getSetupStatus(tx, orgId), intentAvailability(tx, orgId), approvalHints(tx, orgId),
       tx.voucher.findMany({
         where: { organizationId: orgId, createdById: ctx.auth.userId, intent: { in: [...QUICK] }, status: { not: "CANCELLED" }, ...voucherScope(ctx.auth) },
         orderBy: { createdAt: "desc" }, take: 40,
@@ -70,8 +71,11 @@ export async function quickEntryData(ctx: RequestContext, opts: { repeatId?: str
     return {
       today: istDateString(new Date()),
       activated: setup.activated,
-      needsApproval,
-      canFinish: setup.activated && (needsApproval || can(ctx.auth, "voucher.post")),
+      needsApproval: hints.byPolicy,
+      approvalHints: hints,
+      canPost: can(ctx.auth, "voucher.post"),
+      canAttach: can(ctx.auth, "voucher.create"),
+      canFinish: setup.activated && (hints.byPolicy || hints.rules.length > 0 || can(ctx.auth, "voucher.post")),
       canManageCategories: can(ctx.auth, "category.manage"),
       canAddParty: can(ctx.auth, "party.manage"),
       transferEnabled: avail.TRANSFER.enabled,

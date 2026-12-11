@@ -7,7 +7,9 @@ import { istDateString } from "@/lib/dates";
 import { moneyString } from "@/lib/money";
 import { isMoneyGroup, isOwnerFundingGroup } from "@/modules/coa/groups";
 import { getLatestPolicy, getSetupStatus } from "@/modules/setup/service";
-import { approvalRequired, intentAvailability, payloadFromVoucher } from "@/modules/vouchers/service";
+import { intentAvailability, payloadFromVoucher } from "@/modules/vouchers/service";
+import { approvalHints, approvalNeedsFor } from "@/modules/approvals/service";
+import { listEntryDocuments } from "@/modules/attachments/service";
 import { INTENTS, isIntentKey } from "@/modules/vouchers/intents";
 import { listBatches, listSources } from "@/modules/imports/service";
 import { IMPORT_FIELDS } from "@/modules/imports/spec";
@@ -25,7 +27,7 @@ const ymd = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : 
 const tenant = <T,>(ctx: RequestContext, fn: (tx: Tx, orgId: string) => Promise<T>) =>
   withTenantTx({ orgId: ctx.auth.orgId, userId: ctx.auth.userId }, (tx) => fn(tx, ctx.auth.orgId));
 
-async function userNames(tx: Tx, ids: (string | null | undefined)[]) {
+export async function userNames(tx: Tx, ids: (string | null | undefined)[]) {
   const unique = [...new Set(ids.filter((x): x is string => !!x))];
   if (!unique.length) return new Map<string, string>();
   const users = await tx.user.findMany({ where: { id: { in: unique } }, select: { id: true, name: true } });
@@ -102,11 +104,13 @@ export async function getEntry(ctx: RequestContext, id: string) {
     });
     if (!v) return null;
     const siteIds = v.lines.map((l) => l.siteId).filter((s): s is string => !!s);
-    const [sites, history, needsApproval, setup] = await Promise.all([
+    const [sites, history, needs, setup, documents] = await Promise.all([
       siteIds.length ? tx.site.findMany({ where: { organizationId: orgId, id: { in: siteIds } }, select: { id: true, name: true } }) : [],
-      tx.auditLog.findMany({ where: { organizationId: orgId, entity: "voucher", entityId: v.id }, orderBy: { seq: "asc" }, select: { action: true, at: true, actorUserId: true, after: true } }),
-      approvalRequired(tx, orgId), getSetupStatus(tx, orgId),
+      tx.auditLog.findMany({ where: { organizationId: orgId, entity: "voucher", entityId: v.id }, orderBy: { seq: "asc" }, select: { action: true, at: true, actorUserId: true, after: true, before: true } }),
+      approvalNeedsFor(tx, orgId, v), getSetupStatus(tx, orgId), listEntryDocuments(tx, orgId, v.id),
     ]);
+    const needsApproval = needs.required;
+    const lastReturn = [...history].reverse().find((h) => h.action === "voucher.return");
     const names = await userNames(tx, [v.createdById, v.submittedById, v.approvedById, v.postedById, v.closedById, ...history.map((h) => h.actorUserId)]);
     const siteName = new Map(sites.map((s) => [s.id, s.name]));
     const avail = isIntentKey(v.intent) ? (await intentAvailability(tx, orgId))[v.intent] : { enabled: false, reason: null };
@@ -123,7 +127,13 @@ export async function getEntry(ctx: RequestContext, id: string) {
         accountId: l.account.id, code: l.account.code, name: l.account.name, nameGu: l.account.nameGu, groupKey: l.account.groupKey,
         debit: moneyString(l.debit), credit: moneyString(l.credit), site: l.siteId ? siteName.get(l.siteId) ?? null : null, narration: l.narration,
       })),
-      history: history.map((h) => ({ action: h.action, at: h.at.toISOString(), by: h.actorUserId ? names.get(h.actorUserId) ?? "" : "", reason: (h.after as { reason?: string } | null)?.reason ?? null })),
+      history: history.map((h) => ({
+        action: h.action, at: h.at.toISOString(), by: h.actorUserId ? names.get(h.actorUserId) ?? "" : "",
+        reason: (h.after as { reason?: string } | null)?.reason ?? null,
+        fileName: (h.after as { fileName?: string } | null)?.fileName ?? (h.before as { fileName?: string } | null)?.fileName ?? null,
+      })),
+      documents, approvalRules: needs.rules.map((r) => r.name), byPolicy: needs.byPolicy, requireDocument: needs.requireDocument,
+      submittedById: v.submittedById, returnReason: v.status === "DRAFT" && lastReturn ? (lastReturn.after as { reason?: string } | null)?.reason ?? null : null,
       payload: payloadFromVoucher(v),
       needsApproval, activated: setup.activated, intentEnabled: avail.enabled, intentReason: avail.reason,
       editableIntent: isIntentKey(v.intent) && v.intent !== "OWNER_CAPITAL_IN" && v.intent !== "OWNER_DRAWINGS" && v.intent !== "OWNER_PAID_EXPENSE" && v.intent !== "OWNER_REIMBURSE",
@@ -136,11 +146,11 @@ export type EntryDetail = NonNullable<Awaited<ReturnType<typeof getEntry>>>;
 /** Everything the entry form needs: usable accounts, sites, which kinds of entry are open, and what "Save" will do. */
 export async function entryFormData(ctx: RequestContext) {
   return tenant(ctx, async (tx, orgId) => {
-    const [accounts, sites, avail, setup, needsApproval, last, owners] = await Promise.all([
+    const [accounts, sites, avail, setup, hints, last, owners] = await Promise.all([
       tx.account.findMany({ where: { organizationId: orgId, status: "ACTIVE", isGroup: false, book: { kind: "BUSINESS" } }, orderBy: { code: "asc" },
         select: { id: true, code: true, name: true, nameGu: true, groupKey: true, accountClass: true } }),
       tx.site.findMany({ where: { organizationId: orgId, ...(ctx.auth.allSites ? {} : { id: { in: [...ctx.auth.siteIds] } }) }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
-      intentAvailability(tx, orgId), getSetupStatus(tx, orgId), approvalRequired(tx, orgId),
+      intentAvailability(tx, orgId), getSetupStatus(tx, orgId), approvalHints(tx, orgId),
       // Default money account: the one this user used last (a convenience, not a policy).
       tx.voucher.findFirst({ where: { organizationId: orgId, createdById: ctx.auth.userId, intent: { in: ["MONEY_IN", "MONEY_OUT"] } }, orderBy: { createdAt: "desc" },
         select: { lines: { select: { accountId: true, account: { select: { groupKey: true } } } } } }),
@@ -149,10 +159,12 @@ export async function entryFormData(ctx: RequestContext) {
     ]);
     const lastMoney = last?.lines.find((l) => isMoneyGroup(l.account.groupKey))?.accountId ?? null;
     const canPost = can(ctx.auth, "voucher.post");
+    const needsApproval = hints.byPolicy;
     return {
-      today: today(), activated: setup.activated, needsApproval,
+      today: today(), activated: setup.activated, needsApproval, approvalHints: hints,
       /** What the main button does: finish = record now or send for approval; otherwise only drafts can be saved. */
-      canFinish: setup.activated && (needsApproval || canPost),
+      canFinish: setup.activated && (needsApproval || hints.rules.length > 0 || canPost),
+      canPost,
       money: accounts.filter((a) => isMoneyGroup(a.groupKey)),
       others: accounts.filter((a) => !isMoneyGroup(a.groupKey) && !isOwnerFundingGroup(a.groupKey)),
       all: accounts,
