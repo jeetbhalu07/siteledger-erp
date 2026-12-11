@@ -488,11 +488,14 @@ model Attachment {
   uploadedById   String    @map("uploaded_by_id") @db.Uuid
   /// Phase 2 (P2-M6): when a photo was taken, from its EXIF (camera local time, "YYYY-MM-DDTHH:MM:SS"). All other metadata is removed.
   takenAt        String?   @map("taken_at")
+  /// Package 5 (ADR-0041): an upload id from the browser; a repeated upload with it returns the same file.
+  clientKey      String?   @map("client_key") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  @@unique([organizationId, clientKey])
   @@index([organizationId, ownerType, ownerId])
   @@map("attachment")
 }
@@ -957,6 +960,8 @@ model Voucher {
   approvedFingerprint String?       @map("approved_fingerprint")
   /// Recurring template that generated this draft (provenance only; a generated entry is an ordinary draft).
   recurringTemplateId String?       @map("recurring_template_id") @db.Uuid
+  /// Package 5 (ADR-0041): fingerprint of the first submission with this client key; a repeat must match it.
+  clientFingerprint   String?       @map("client_fingerprint")
 
   organization      Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   category          EntryCategory?       @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)

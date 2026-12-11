@@ -20,3 +20,11 @@ Status: Accepted (2026-12-10, Phase 2). Refines ADR-0013.
   - On shared phones, people sign out after use (documented in the user guide).
 - **Service worker.** Caches the app shell and the quick-entry route only, never API, report or file responses. Needs HTTPS except on localhost. Real-device verification waits for staging (C-7).
 - **Status.** Offline drafts are **unposted** until the server accepts them, and the UI says so.
+
+## Implementation note (2026-12-11, Package 5)
+Built as decided; the threat model, storage layout and sync guarantees are in **ADR-0041**. Refinements:
+- Offline items are always sent as **drafts** ("send for approval"/"record" is done afterwards in the app), so nothing offline can approve, record or post.
+- A resend must match the first submission's fingerprint (kind, payload, photo set); a different one is refused (`voucher_key_conflict`) instead of returning the first entry.
+- Photos are uploaded first with their own upload id (`attachment.client_key`), so a retried upload never makes a second file.
+- Sign-out with unsent entries offers "send now", "delete and sign out" or "cancel"; nothing unsent is removed without that choice.
+- The cookie-less public offline page (not the signed-in quick-entry route) is what the service worker caches; on a device marked as its owner's it shows the form from saved choices.

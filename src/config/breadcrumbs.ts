@@ -18,6 +18,7 @@ export function segmentLabel(t: Translate, seg: string, parent: string | undefin
   if (key) return tr(`nav.${key}`);
   if (parent === "entries" && seg === "new") return tr("entries.new");
   if (parent === "entries" && seg === "quick") return tr("quick.title");
+  if (parent === "entries" && seg === "offline") return tr("offline.title");
   if (grandparent === "sites" && seg === "budget") return tr("budgets.title");
   if (grandparent === "entries" && seg === "edit") return tr("entries.editTitle");
   if (parent === "imports" && seg === "manual") return tr("imports.manualTitle");

@@ -27,6 +27,7 @@ const att = await import("@/features/attachments/actions");
 const apr = await import("@/features/approvals/actions");
 const rec = await import("@/features/recurring/actions");
 const csh = await import("@/features/cash/actions");
+const off = await import("@/features/offline/actions");
 const { addMember, contextFor, createOrg, ownerDb } = await import("../support/fixtures");
 
 const ROLES = ["super_admin", "owner", "accountant", "site_supervisor", "data_entry", "read_only"] as const;
@@ -115,6 +116,8 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<{ ok: boolean
   { name: "recurring pause/resume", allowed: ["super_admin", "owner", "accountant"], call: () => rec.setRecurringStatusAction({ id: randomUUID(), version: 1, status: "PAUSED" }) },
   { name: "make recurring drafts", allowed: ["super_admin", "owner", "accountant"], call: () => rec.runRecurringNowAction({ id: randomUUID() }) },
   // Phase 2 Package 4: supervisor cash and day-end cash counts. Allowed roles get NOT_FOUND / VALIDATION / not-active errors.
+  // Package 5: the queued item names the signed-in person as its owner (a mismatch is refused separately).
+  { name: "send entry saved offline", allowed: ["super_admin", "owner", "accountant", "site_supervisor", "data_entry"], call: () => off.syncOfflineEntryAction({ clientKey: randomUUID(), intent: "MONEY_OUT", payload: {}, attachmentIds: [], owner: { userId: current.ctx!.auth.userId, orgId: current.ctx!.auth.orgId }, confirmDuplicate: false }) },
   { name: "add supervisor cash", allowed: ["super_admin", "owner", "accountant"], call: () => csh.createCustodyAccountAction({ membershipId: randomUUID(), name: "Matrix cash" }) },
   { name: "supervisor cash on/off", allowed: ["super_admin", "owner"], call: () => csh.setCustodyPolicyAction({ enabled: true }) },
   { name: "count cash", allowed: ["super_admin", "owner", "accountant", "site_supervisor"], call: () => csh.submitDayCloseAction({ accountId: randomUUID(), date: "2026-04-01", counted: "0", fingerprint: "0|0|0", explanation: null, notes: null, attachmentIds: [] }) },

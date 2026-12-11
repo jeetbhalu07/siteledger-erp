@@ -15,7 +15,7 @@ async function Shell({ locale, children }: { locale: Locale; children: React.Rea
   const [orgs, cookieStore] = await Promise.all([listMyOrganizations(ctx.auth.userId), cookies()]);
   const perms = ctx.auth.permissions;
   const data: ShellData = {
-    user: { name: ctx.session.user.name, email: ctx.session.user.email, totpEnabled: ctx.session.user.totpEnabled },
+    user: { id: ctx.auth.userId, name: ctx.session.user.name, email: ctx.session.user.email, totpEnabled: ctx.session.user.totpEnabled },
     org: { id: ctx.org.id, name: locale === "gu" && ctx.org.nameGu ? ctx.org.nameGu : ctx.org.name },
     orgs: orgs.map((o) => ({ id: o.id, name: locale === "gu" && o.nameGu ? o.nameGu : o.name })),
     main: visibleNav(MAIN_NAV, perms, ctx.uiMode),
@@ -25,6 +25,7 @@ async function Shell({ locale, children }: { locale: Locale; children: React.Rea
     canAdvanced: can(ctx.auth, "ui.advanced"),
     canSearchPeople: can(ctx.auth, "users.read"),
     // Money entries first: they are the daily task (10–15 s quick entry, doc 10).
+    offlineQueue: can(ctx.auth, "voucher.create"),
     quickActions: [
       ...(can(ctx.auth, "voucher.create")
         ? ([

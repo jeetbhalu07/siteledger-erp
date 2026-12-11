@@ -103,6 +103,8 @@ Package 3 (2026-12-10, ADR-0039): entry documents (`entry-document`) are readabl
 - Secrets via `.env` files with 600 perms or Docker secrets; never committed.
 - PII minimisation: ID proofs only when needed; retention policy configurable.
 
+- **Offline entry queue (Package 5, ADR-0041):** IndexedDB, per person and organization, **not encrypted by the app** and not a security boundary on a shared browser. It holds entry fields, display labels, photos and (own device only) the form's choices — never passwords, one-time codes, MFA secrets, cookies or tokens. Cleared at sign-out (unsent entries only after the person chooses "delete"); kept after a session expiry until the same person signs in. The service worker caches only the cookie-less public offline page and static files. The sync endpoint (`/api/offline/sync`) requires a same-origin request, runs the full `defineAction` pipeline, is rate-limited per user, answers `no-store`, and only ever makes drafts; the server re-checks the owner, session, organization, membership, permission, site, supervisor cash, accounts, category, month and duplicates. Residual risks (device access, eviction, loss) are in ADR-0041.
+
 ## 6. Application hardening
 - Security headers: CSP (nonce-based), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` (camera allowed for self only), frame-ancestors none.
 - Server Actions: Next.js origin checks + `allowedOrigins` config.
