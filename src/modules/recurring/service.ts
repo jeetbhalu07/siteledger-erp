@@ -34,7 +34,7 @@ export function occurrenceKey(templateId: string, date: string): string {
 }
 
 /** Whether the person can still prepare this entry: active member with voucher.create and access to the site. */
-async function preparerCheck(tx: Tx, orgId: string, userId: string, siteId: string | null): Promise<{ ok: true; allSites: boolean } | { ok: false; reason: string }> {
+async function preparerCheck(tx: Tx, orgId: string, userId: string, siteId: string | null): Promise<{ ok: true; allSites: boolean; membershipId: string } | { ok: false; reason: string }> {
   const m = await tx.membership.findUnique({
     where: { organizationId_userId: { organizationId: orgId, userId } },
     include: { roles: { include: { role: { include: { permissions: true } } } }, sites: { select: { siteId: true } } },
@@ -43,7 +43,7 @@ async function preparerCheck(tx: Tx, orgId: string, userId: string, siteId: stri
   const perms = new Set(m.roles.flatMap(({ role }) => role.permissions.map((p) => p.permission)).filter(isPermission));
   if (!perms.has("voucher.create")) return { ok: false, reason: "recurring_preparer_inactive" };
   if (siteId && !m.allSites && !m.sites.some((s) => s.siteId === siteId)) return { ok: false, reason: "recurring_site_access" };
-  return { ok: true, allSites: m.allSites };
+  return { ok: true, allSites: m.allSites, membershipId: m.id };
 }
 
 async function validatePayload(tx: Tx, orgId: string, input: RecurringTemplateInput, allSites: boolean) {
@@ -139,7 +139,7 @@ export async function generateDueDrafts(tx: Tx, orgId: string, templateId: strin
       if (!error && payload.success && who.ok) {
         try {
           const v = await createDraft(tx, actor, {
-            intent: t.intent, payload: { ...payload.data, voucherDate: date }, clientKey: occurrenceKey(t.id, date), allSites: who.allSites, recurringTemplateId: t.id,
+            intent: t.intent, payload: { ...payload.data, voucherDate: date }, clientKey: occurrenceKey(t.id, date), allSites: who.allSites, membershipId: who.membershipId, recurringTemplateId: t.id,
           });
           voucherId = v.id;
         } catch (e) {

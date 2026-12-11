@@ -6,7 +6,7 @@ import { ensureBusinessBook, type Actor } from "@/modules/ledger/service";
 import { auditBase } from "@/modules/setup/service";
 
 export type MoneyAccountInput =
-  | { kind: "CASH"; name: string; nameGu: string | null }
+  | { kind: "CASH"; name: string; nameGu: string | null; custodianMembershipId?: string | null }
   | { kind: "BANK"; name: string; nameGu: string | null; bankName: string; branch: string | null; bankKind: "SAVINGS" | "CURRENT" | "OVERDRAFT" | "CASH_CREDIT" | "OTHER"; accountLast4: string | null; ifsc: string | null };
 
 /** Next free code under a group header (e.g. 1102, 1103 … under 1100). */
@@ -26,7 +26,10 @@ export async function createMoneyAccount(tx: Tx, actor: Actor, input: MoneyAccou
   if (!header) throw new AppError("CONFLICT", "setup_issue_coa");
   const code = await nextCode(tx, actor.orgId, book.id, header.code || headerCode);
   const account = await tx.account.create({
-    data: { organizationId: actor.orgId, bookId: book.id, code, name: input.name, nameGu: input.nameGu, accountClass: "ASSET", groupKey, parentId: header.id },
+    data: {
+      organizationId: actor.orgId, bookId: book.id, code, name: input.name, nameGu: input.nameGu, accountClass: "ASSET", groupKey, parentId: header.id,
+      custodianMembershipId: input.kind === "CASH" ? (input.custodianMembershipId ?? null) : null,
+    },
   });
   if (input.kind === "BANK") {
     await tx.bankAccount.create({
@@ -34,7 +37,7 @@ export async function createMoneyAccount(tx: Tx, actor: Actor, input: MoneyAccou
     });
   }
   await recordAudit(tx, { ...auditBase(actor), action: "cashbank.account.create", entity: "account", entityId: account.id,
-    after: { kind: input.kind, code, name: input.name, ...(input.kind === "BANK" ? { bankName: input.bankName, accountLast4: input.accountLast4 } : {}) } });
+    after: { kind: input.kind, code, name: input.name, ...(input.kind === "BANK" ? { bankName: input.bankName, accountLast4: input.accountLast4 } : { custodianMembershipId: input.custodianMembershipId ?? null }) } });
   return account;
 }
 

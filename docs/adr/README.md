@@ -41,5 +41,6 @@
 | [0037](0037-supervisor-cash-imprest.md) | Supervisor cash (imprest) | Accepted |
 | [0038](0038-site-budget-revisions.md) | Site budgets: approved, frozen revisions by cost head | Accepted |
 | [0039](0039-entry-documents-approval-rules-recurring-drafts.md) | Entry documents, rule-based approvals and recurring drafts | Accepted |
+| [0040](0040-daily-rojmel-day-close.md) | Daily Rojmel and day-end cash counts (record only) | Accepted |
 
 New ADRs: copy the format, next number, add to this table. Superseded ADRs keep their file with status `Superseded by ADR-xxxx`.

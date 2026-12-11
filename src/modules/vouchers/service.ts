@@ -18,7 +18,14 @@ type Line = { accountId: string; debit: string; credit: string; siteId: string |
 type Meta = { categoryId: string | null; partyId: string | null; paymentMode: PaymentMode | null; siteId: string | null; repeatOfId: string | null };
 type Built = { lines: Line[]; header: { voucherDate: string; narration: string | null; counterparty: string | null; referenceNo: string | null }; meta: Meta };
 /** Who is entering: site-limited users cannot use restricted (office) categories. */
-export type EntryOpts = { allSites: boolean };
+/** The member entering (ADR-0037): a supervisor cash account is used only by its holder or by someone who sees every site. */
+export type EntryOpts = { allSites: boolean; membershipId?: string | null };
+
+function assertCustody(a: { custodianMembershipId: string | null }, opts: EntryOpts, field: string) {
+  if (a.custodianMembershipId && !opts.allSites && a.custodianMembershipId !== opts.membershipId) {
+    throw new AppError("VALIDATION", "cash_custody_not_yours", { [field]: ["cash_custody_not_yours"] });
+  }
+}
 
 async function account(tx: Tx, orgId: string, id: string) {
   const a = await tx.account.findFirst({ where: { id, organizationId: orgId, status: "ACTIVE", isGroup: false, book: { kind: "BUSINESS" } } });
@@ -80,6 +87,7 @@ export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw:
       }
       const o = await account(tx, orgId, otherId as string);
       if (!isMoneyGroup(m.groupKey)) throw new AppError("VALIDATION", "voucher_money_account_required", { moneyAccountId: ["voucher_money_account_required"] });
+      assertCustody(m, opts, "moneyAccountId");
       if (isMoneyGroup(o.groupKey)) throw new AppError("VALIDATION", "voucher_use_transfer", { otherAccountId: ["voucher_use_transfer"] });
       if (isOwnerFundingGroup(o.groupKey)) throw new AppError("VALIDATION", "voucher_use_owner_entry", { otherAccountId: ["voucher_use_owner_entry"] });
       const siteForOther = o.accountClass === "INCOME" || o.accountClass === "EXPENSE" ? site : null;
@@ -90,12 +98,15 @@ export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw:
       const to = await account(tx, orgId, p.toAccountId as string);
       if (!isMoneyGroup(from.groupKey) || !isMoneyGroup(to.groupKey)) throw new AppError("VALIDATION", "voucher_money_account_required");
       if (from.id === to.id) throw new AppError("VALIDATION", "voucher_same_account", { toAccountId: ["voucher_same_account"] });
+      assertCustody(from, opts, "fromAccountId");
+      assertCustody(to, opts, "toAccountId");
       return { header, meta, lines: [L(to.id, "dr"), L(from.id, "cr")] };
     }
     case "OWNER_CAPITAL_IN":
     case "OWNER_DRAWINGS": {
       const m = await account(tx, orgId, p.moneyAccountId as string);
       if (!isMoneyGroup(m.groupKey)) throw new AppError("VALIDATION", "voucher_money_account_required");
+      assertCustody(m, opts, "moneyAccountId");
       const ownerAcc = await ownerAccount(tx, orgId, p.ownerId as string, intent === "OWNER_CAPITAL_IN" ? "CAPITAL" : "DRAWINGS");
       return { header, meta, lines: intent === "OWNER_CAPITAL_IN" ? [L(m.id, "dr"), L(ownerAcc, "cr")] : [L(ownerAcc, "dr"), L(m.id, "cr")] };
     }
@@ -113,6 +124,7 @@ export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw:
     case "OWNER_REIMBURSE": {
       const m = await account(tx, orgId, p.moneyAccountId as string);
       if (!isMoneyGroup(m.groupKey)) throw new AppError("VALIDATION", "voucher_money_account_required");
+      assertCustody(m, opts, "moneyAccountId");
       const treatment = await getPolicy(tx, orgId, "owner.paidExpenseTreatment", p.voucherDate);
       if (treatment !== "PAYABLE") throw new AppError("CONFLICT", "voucher_gate_closed");
       const current = await ownerAccount(tx, orgId, p.ownerId as string, "CURRENT");
@@ -162,7 +174,7 @@ export async function lockClientKey(tx: Tx, orgId: string, clientKey: string) {
 
 export const draftInput = z.object({ intent: z.string(), payload: z.unknown() });
 
-export async function createDraft(tx: Tx, actor: Actor, input: { intent: string; payload: unknown; clientKey?: string | null; allSites?: boolean; recurringTemplateId?: string | null }) {
+export async function createDraft(tx: Tx, actor: Actor, input: { intent: string; payload: unknown; clientKey?: string | null; allSites?: boolean; membershipId?: string | null; recurringTemplateId?: string | null }) {
   if (!isIntentKey(input.intent)) throw new AppError("VALIDATION", "voucher_intent_unknown");
   if (input.clientKey) {
     await lockClientKey(tx, actor.orgId, input.clientKey);
@@ -173,7 +185,7 @@ export async function createDraft(tx: Tx, actor: Actor, input: { intent: string;
       return existing;
     }
   }
-  const built = await buildIntent(tx, actor.orgId, input.intent, input.payload, { allSites: input.allSites ?? true });
+  const built = await buildIntent(tx, actor.orgId, input.intent, input.payload, { allSites: input.allSites ?? true, membershipId: input.membershipId ?? null });
   const total = totalOf(built.lines);
   const book = await ensureBusinessBook(tx, actor.orgId);
   const v = await tx.voucher.create({
@@ -189,12 +201,12 @@ export async function createDraft(tx: Tx, actor: Actor, input: { intent: string;
   return v;
 }
 
-export async function updateDraft(tx: Tx, actor: Actor, input: { id: string; version: number; payload: unknown; allSites?: boolean }) {
+export async function updateDraft(tx: Tx, actor: Actor, input: { id: string; version: number; payload: unknown; allSites?: boolean; membershipId?: string | null }) {
   const v = await load(tx, actor.orgId, input.id);
   if (v.status !== "DRAFT") throw new AppError("CONFLICT", "voucher_not_draft");
   if (v.version !== input.version) throw new AppError("CONFLICT");
   if (!isIntentKey(v.intent)) throw new AppError("VALIDATION", "voucher_intent_unknown");
-  const built = await buildIntent(tx, actor.orgId, v.intent, input.payload, { allSites: input.allSites ?? true });
+  const built = await buildIntent(tx, actor.orgId, v.intent, input.payload, { allSites: input.allSites ?? true, membershipId: input.membershipId ?? null });
   const total = totalOf(built.lines);
   await tx.voucherLine.deleteMany({ where: { voucherId: v.id } });
   const updated = await tx.voucher.update({

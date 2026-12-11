@@ -66,6 +66,15 @@ export const POLICIES = {
     schema: z.object({ warnPct: z.number().int().min(1).max(1000), overPct: z.number().int().min(1).max(1000) })
       .refine((v) => v.warnPct <= v.overPct, { message: "budget_threshold_order" }),
   },
+  /**
+   * Supervisor cash accounts (ADR-0037, doc 15 #9). Safe default from doc 15 #9: on until the owner turns it off
+   * (`custodyEnabled` reads a missing value as on). Turning it off stops new supervisor cash accounts; existing ones,
+   * their balances and history stay.
+   */
+  "cash.custody": {
+    class: "OWNER_DECISION", lockOnActivation: false, suggestion: { enabled: true },
+    schema: z.object({ enabled: z.boolean() }),
+  },
   "accounting.activation": {
     class: "OWNER_DECISION", lockOnActivation: true, suggestion: undefined,
     schema: z.object({ activatedOn: ymd, checklist: z.array(z.string()) }),

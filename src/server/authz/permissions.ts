@@ -41,6 +41,9 @@ export const PERMISSIONS = {
   "budget.approve": { group: "budgets" },
   "approval.rules.manage": { group: "accounting" },
   "recurring.manage": { group: "accounting" },
+  "rojmel.read": { group: "cash" },
+  "cash.close": { group: "cash" },
+  "cash.close.review": { group: "cash" },
 } as const satisfies Record<string, { group: string }>;
 
 export type Permission = keyof typeof PERMISSIONS;
