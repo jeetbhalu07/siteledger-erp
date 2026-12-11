@@ -187,7 +187,9 @@ export type ReconciliationCheck = { key: string; ok: boolean; expected: string; 
  * Reconciliation of the reports against the ledger as of a date (shown on the reports page and run by
  * `npm run verify:ledger`): every entry balances; the trial balance balances; cash and bank totals equal the trial
  * balance rows of those accounts; the Daily Rojmel's closing cash and bank equal those balances and its movements add
- * up (opening + received − paid ± own-account moves = closing); cash counts never reach the books (N9).
+ * up (opening + received − paid ± own-account moves = closing); cash counts never reach the books (N9: the database
+ * guard triggers are present and no entry claims a count as its source). `npm run verify:ledger` runs the SQL
+ * invariants in `src/modules/ledger/invariants.ts` (including the transfer, cash-count and N9 checks), not these.
  * Business book only.
  */
 export async function reconciliationChecks(tx: Tx, orgId: string, opts: { asOf: string }): Promise<ReconciliationCheck[]> {
@@ -205,12 +207,16 @@ export async function reconciliationChecks(tx: Tx, orgId: string, opts: { asOf: 
   const day = await rojmelDay(tx, orgId, { date: opts.asOf, scope: "all", pendingWhere: {}, showParty: false });
   const rojmelTotal = moneyString(money(day.cash.closing).plus(money(day.bank.closing)));
   const fromCounts = await tx.journalEntry.count({ where: { organizationId: orgId, sourceType: "cash_day_close" } });
+  // N9 is enforced by database triggers (migration 20261213130000); a missing or disabled guard is a failure too.
+  const guards = await tx.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_trigger WHERE tgenabled = 'O' AND tgname IN
+    ('cash_day_close_mark_tx', 'journal_entry_no_cash_count', 'journal_line_no_cash_count', 'voucher_no_cash_count')`;
+  const missingGuards = 4 - Number(guards[0]?.n ?? 0);
   return [
     { key: "entries_balanced", ok: unbalanced[0]!.n === 0n, expected: "0", actual: unbalanced[0]!.n.toString() },
     { key: "trial_balance_balanced", ok: tb.balanced, expected: tb.totalDebit, actual: tb.totalCredit },
     { key: "line_totals_equal", ok: s(totals._sum.debit) === s(totals._sum.credit), expected: s(totals._sum.debit), actual: s(totals._sum.credit) },
     { key: "cash_bank_match", ok: moneyString(tbMoney) === cashBank.total, expected: moneyString(tbMoney), actual: cashBank.total },
     { key: "rojmel_matches_books", ok: rojmelTotal === cashBank.total && day.cash.consistent && day.bank.consistent, expected: cashBank.total, actual: rojmelTotal },
-    { key: "cash_counts_never_post", ok: fromCounts === 0, expected: "0", actual: String(fromCounts) },
+    { key: "cash_counts_never_post", ok: fromCounts === 0 && missingGuards === 0, expected: "0", actual: String(fromCounts + missingGuards) },
   ];
 }

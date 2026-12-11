@@ -41,7 +41,7 @@ async function ownerAccount(tx: Tx, orgId: string, ownerId: string, kind: "CAPIT
 }
 
 /** Turns an intent payload into balanced lines. Validates which accounts each intent may use. */
-export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw: unknown, opts: EntryOpts = { allSites: true }): Promise<Built> {
+export async function buildIntent(tx: Tx, orgId: string, intent: IntentKey, raw: unknown, opts: EntryOpts): Promise<Built> {
   const parsed = intentPayloads[intent].safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
@@ -185,7 +185,7 @@ export async function createDraft(tx: Tx, actor: Actor, input: { intent: string;
       return existing;
     }
   }
-  const built = await buildIntent(tx, actor.orgId, input.intent, input.payload, { allSites: input.allSites ?? true, membershipId: input.membershipId ?? null });
+  const built = await buildIntent(tx, actor.orgId, input.intent, input.payload, { allSites: input.allSites ?? false, membershipId: input.membershipId ?? null });
   const total = totalOf(built.lines);
   const book = await ensureBusinessBook(tx, actor.orgId);
   const v = await tx.voucher.create({
@@ -206,7 +206,7 @@ export async function updateDraft(tx: Tx, actor: Actor, input: { id: string; ver
   if (v.status !== "DRAFT") throw new AppError("CONFLICT", "voucher_not_draft");
   if (v.version !== input.version) throw new AppError("CONFLICT");
   if (!isIntentKey(v.intent)) throw new AppError("VALIDATION", "voucher_intent_unknown");
-  const built = await buildIntent(tx, actor.orgId, v.intent, input.payload, { allSites: input.allSites ?? true, membershipId: input.membershipId ?? null });
+  const built = await buildIntent(tx, actor.orgId, v.intent, input.payload, { allSites: input.allSites ?? false, membershipId: input.membershipId ?? null });
   const total = totalOf(built.lines);
   await tx.voucherLine.deleteMany({ where: { voucherId: v.id } });
   const updated = await tx.voucher.update({

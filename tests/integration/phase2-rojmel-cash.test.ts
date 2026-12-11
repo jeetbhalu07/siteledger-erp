@@ -24,7 +24,9 @@ const { rojmelData, dayClosesData, custodyData } = await import("@/features/cash
 const { uploadFile, readFile } = await import("@/server/files/service");
 const { withTenantTx } = await import("@/server/db");
 const { createFiscalYear, setPeriodStatus } = await import("@/modules/ledger/service");
-const { reverseVoucher } = await import("@/modules/vouchers/service");
+const { createDraft, postVoucher, reverseVoucher } = await import("@/modules/vouchers/service");
+const { ledgerInvariants, CURRENT_COUNTS_SQL } = await import("@/modules/ledger/invariants");
+const pg = (await import("pg")).default;
 const setup = await import("@/modules/setup/service");
 const { provisionChart, resolveRole } = await import("@/modules/coa/service");
 const { accountStatement, moneyAccountBalances, reconciliationChecks, trialBalance } = await import("@/modules/reports/metrics/ledger");
@@ -444,5 +446,74 @@ describe("day-end cash count (P2-M8, ADR-0040, N9 record-only)", () => {
       expect(checks.map((c) => c.key)).toEqual(expect.arrayContaining(["rojmel_matches_books", "cash_counts_never_post"]));
     }
     expect(await ownerDb.journalEntry.count({ where: { organizationId: orgId, sourceType: "cash_day_close" } })).toBe(0);
+  });
+});
+
+describe("N9 is a database guarantee, and verify:ledger checks the Rojmel invariants (pre-merge review fix)", () => {
+  const D7 = "2026-12-07";
+  let countId: string;
+  const markReviewed = (t: Parameters<Parameters<typeof tx>[0]>[0]) =>
+    t.cashDayClose.update({ where: { id: countId }, data: { status: "REVIEWED", reviewedById: accountant.auth.userId, reviewedAt: new Date() } });
+
+  it("a count, review or reopening can never share a transaction with a new entry or a posting", async () => {
+    const p = await position(custody1, D7);
+    countId = (await ok<{ id: string }>(count(sup1, custody1, D7, p.expected, p.fingerprint))).id;
+    const j0 = await journals();
+    const v0 = await vouchers();
+    const payload = { voucherDate: D7, amount: "25.00", categoryId: cats.material, siteId: siteA, paymentMode: "CASH", moneyAccountId: office };
+    await expect(tx(async (t) => {
+      await markReviewed(t);
+      await createDraft(t, admin, { intent: "MONEY_OUT", payload, allSites: true, membershipId: null });
+    })).rejects.toThrow(/N9/u);
+    const draft = await save(owner, "MONEY_OUT", payload, false);
+    await expect(tx(async (t) => {
+      await markReviewed(t);
+      await postVoucher(t, admin, draft.id);
+    })).rejects.toThrow(/N9/u);
+    // Both transactions rolled back: no entry, no posting, the count still waits for review.
+    expect(await journals()).toBe(j0);
+    expect(await vouchers()).toBe(v0 + 1);
+    expect((await ownerDb.cashDayClose.findUniqueOrThrow({ where: { id: countId } })).status).toBe("SUBMITTED");
+    // The guard is per transaction: ordinary recording right after works.
+    await postAs(owner, draft.id);
+    expect(await journals()).toBe(j0 + 1);
+  });
+
+  it("the verify:ledger invariants pass, compare real counts, and catch a wrong count or a missing N9 guard", async () => {
+    const c = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+    await c.connect();
+    try {
+      const all = await ledgerInvariants((q) => c.query(q));
+      expect(all.filter((x) => !x.ok)).toEqual([]);
+      expect(all.map((x) => x.name)).toEqual(expect.arrayContaining([
+        "moves between own accounts touch only cash and bank", "current cash counts state the ledger's cash exactly",
+        "cash counts never post (N9 guard in place, no entry from a count)",
+      ]));
+      // The SQL reads the same fingerprint as the app: this organization's current counts are compared, not skipped.
+      const compared = await c.query(`SELECT x.id FROM (${CURRENT_COUNTS_SQL}) x JOIN cash_day_close d ON d.id = x.id WHERE d.organization_id = '${orgId}'`);
+      expect(compared.rows.length).toBeGreaterThan(0);
+
+      await c.query("BEGIN");
+      try {
+        // A count claiming ₹5.00 where the books hold nothing (figures otherwise current) is caught.
+        await c.query(`INSERT INTO cash_day_close (id, organization_id, account_id, close_date, status, expected_amount, counted_amount, difference, ledger_fingerprint, submitted_by_id, submitted_at)
+          VALUES (gen_random_uuid(), '${orgId}', '${custody2}', '2026-11-30', 'SUBMITTED', 5.00, 5.00, 0, '0|0.00|0.00', '${owner.auth.userId}', now())`);
+        const bad = await ledgerInvariants((q) => c.query(q));
+        expect(bad.find((x) => x.name.startsWith("current cash counts"))).toMatchObject({ ok: false });
+      } finally {
+        await c.query("ROLLBACK");
+      }
+      await c.query("BEGIN");
+      try {
+        await c.query("ALTER TABLE voucher DISABLE TRIGGER voucher_no_cash_count");
+        const off = await ledgerInvariants((q) => c.query(q));
+        expect(off.find((x) => x.name.startsWith("cash counts never post"))).toMatchObject({ ok: false });
+      } finally {
+        await c.query("ROLLBACK");
+      }
+      expect((await ledgerInvariants((q) => c.query(q))).every((x) => x.ok)).toBe(true);
+    } finally {
+      await c.end();
+    }
   });
 });
