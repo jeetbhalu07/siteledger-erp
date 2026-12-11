@@ -207,10 +207,10 @@ export async function reconciliationChecks(tx: Tx, orgId: string, opts: { asOf: 
   const day = await rojmelDay(tx, orgId, { date: opts.asOf, scope: "all", pendingWhere: {}, showParty: false });
   const rojmelTotal = moneyString(money(day.cash.closing).plus(money(day.bank.closing)));
   const fromCounts = await tx.journalEntry.count({ where: { organizationId: orgId, sourceType: "cash_day_close" } });
-  // N9 is enforced by database triggers (migration 20261213130000); a missing or disabled guard is a failure too.
+  // N9 is enforced by database triggers (migrations 20261213130000 and 20261213140000); a missing or disabled guard is a failure too.
   const guards = await tx.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_trigger WHERE tgenabled = 'O' AND tgname IN
-    ('cash_day_close_mark_tx', 'journal_entry_no_cash_count', 'journal_line_no_cash_count', 'voucher_no_cash_count')`;
-  const missingGuards = 4 - Number(guards[0]?.n ?? 0);
+    ('cash_day_close_mark_tx', 'cash_day_close_no_posting', 'journal_entry_no_cash_count', 'journal_line_no_cash_count', 'voucher_no_cash_count')`;
+  const missingGuards = 5 - Number(guards[0]?.n ?? 0);
   return [
     { key: "entries_balanced", ok: unbalanced[0]!.n === 0n, expected: "0", actual: unbalanced[0]!.n.toString() },
     { key: "trial_balance_balanced", ok: tb.balanced, expected: tb.totalDebit, actual: tb.totalCredit },

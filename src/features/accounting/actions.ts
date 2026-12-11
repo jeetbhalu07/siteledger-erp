@@ -12,7 +12,7 @@ import {
 import { saveAccount, setAccountStatus } from "@/modules/coa/service";
 import { approveImport, archiveImport, cancelImport, commitImport, remapImport, reviewImport, stageManual } from "@/modules/imports/service";
 import { linkEntryDocuments } from "@/modules/attachments/service";
-import { assertVoucherInScope, payloadSiteIds } from "./scope";
+import { assertCustodyForVoucher, assertVoucherInScope, payloadSiteIds } from "./scope";
 import {
   accountSchema, accountStatusSchema, approveImportSchema, archiveImportSchema, batchIdSchema, entryIdSchema, entryReasonSchema, entryReverseSchema,
   entrySaveSchema, entryUpdateSchema, manualStageSchema, periodLockSchema, periodReopenSchema, quickEntrySchema, remapSchema,
@@ -93,6 +93,7 @@ export const submitEntryAction = defineAction({ schema: entryIdSchema, permissio
 
 export const approveEntryAction = defineAction({ schema: entryIdSchema, permission: "voucher.approve" }, async ({ id }, ctx) => {
   await assertVoucherInScope(ctx.tx, ctx.auth, id);
+  await assertCustodyForVoucher(ctx.tx, ctx.auth, id);
   await approveVoucher(ctx.tx, actor(ctx), id);
   done();
   return { id };
@@ -114,6 +115,7 @@ export const cancelEntryAction = defineAction({ schema: entryReasonSchema, permi
 
 export const postEntryAction = defineAction({ schema: entryIdSchema, permission: "voucher.post" }, async ({ id }, ctx) => {
   await assertVoucherInScope(ctx.tx, ctx.auth, id);
+  await assertCustodyForVoucher(ctx.tx, ctx.auth, id);
   await postVoucher(ctx.tx, actor(ctx), id);
   done();
   return { id };
@@ -121,6 +123,7 @@ export const postEntryAction = defineAction({ schema: entryIdSchema, permission:
 
 export const reverseEntryAction = defineAction({ schema: entryReverseSchema, permission: "voucher.reverse", stepUp: true }, async (input, ctx) => {
   await assertVoucherInScope(ctx.tx, ctx.auth, input.id);
+  await assertCustodyForVoucher(ctx.tx, ctx.auth, input.id);
   const rev = await reverseVoucher(ctx.tx, actor(ctx), input);
   done();
   return { number: rev.voucherNumber };

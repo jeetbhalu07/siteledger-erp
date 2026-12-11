@@ -12,8 +12,8 @@
  *      never income or spending and cancel out in the Daily Rojmel's combined figures (ADR-0040);
  *   8. a day-end cash count whose ledger figures are still current states exactly the ledger's cash at that day
  *      (expected = debits − credits of the business book up to that date), and its difference is counted − expected;
- *   9. N9: cash counts never post — the database guard triggers are present and enabled, and no entry claims a count
- *      as its source.
+ *   9. N9: cash counts never post — the database guard triggers (both orders) are present and enabled, the app role
+ *      cannot write their marks (guard_tx), and no entry claims a count as its source.
  */
 export type Query = (sql: string) => Promise<{ rows: Record<string, unknown>[] }>;
 export type InvariantResult = { name: string; ok: boolean; detail?: string };
@@ -77,8 +77,10 @@ export async function ledgerInvariants(query: Query): Promise<InvariantResult[]>
     SELECT count(*) AS n FROM (${CURRENT_COUNTS_SQL}) x
     WHERE expected_amount <> dr - cr OR difference <> counted_amount - expected_amount`);
   await count("cash counts never post (N9 guard in place, no entry from a count)", `
-    SELECT (4 - (SELECT count(*) FROM pg_trigger WHERE tgenabled = 'O' AND tgname IN
-        ('cash_day_close_mark_tx', 'journal_entry_no_cash_count', 'journal_line_no_cash_count', 'voucher_no_cash_count')))
+    SELECT (5 - (SELECT count(*) FROM pg_trigger WHERE tgenabled = 'O' AND tgname IN
+        ('cash_day_close_mark_tx', 'cash_day_close_no_posting', 'journal_entry_no_cash_count', 'journal_line_no_cash_count', 'voucher_no_cash_count')))
+      + (SELECT count(*) FROM pg_roles r WHERE r.rolname = 'siteledger_app'
+          AND (has_table_privilege(r.oid, 'guard_tx', 'INSERT') OR has_table_privilege(r.oid, 'guard_tx', 'UPDATE') OR has_table_privilege(r.oid, 'guard_tx', 'DELETE')))
       + (SELECT count(*) FROM journal_entry WHERE source_type = 'cash_day_close') AS n`);
   return checks;
 }

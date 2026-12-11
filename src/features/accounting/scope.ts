@@ -20,3 +20,17 @@ export function payloadSiteIds(payload: Record<string, unknown>): string[] {
   if (Array.isArray(payload.lines)) for (const l of payload.lines) if (l && typeof l === "object" && typeof (l as { siteId?: unknown }).siteId === "string" && (l as { siteId: string }).siteId) out.push((l as { siteId: string }).siteId);
   return out;
 }
+
+/**
+ * Supervisor cash is default-deny on every path that moves money (ADR-0037): approving, recording or reversing an entry
+ * that uses someone else's supervisor cash needs a user who sees every site. Drafts are already checked when made or
+ * changed (voucher service); this repeats the check for the person acting now, since earlier checks are not
+ * authorization for them.
+ */
+export async function assertCustodyForVoucher(tx: Tx, auth: Pick<AuthContext, "allSites" | "membershipId" | "orgId">, id: string) {
+  if (auth.allSites) return;
+  const n = await tx.voucherLine.count({
+    where: { organizationId: auth.orgId, voucherId: id, account: { custodianMembershipId: { not: null }, NOT: { custodianMembershipId: auth.membershipId } } },
+  });
+  if (n) throw new AppError("FORBIDDEN", "cash_custody_not_yours");
+}

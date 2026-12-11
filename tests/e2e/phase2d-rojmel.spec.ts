@@ -132,7 +132,8 @@ test("supervisor on a phone sees only their own cash and counts it; a shortage i
   await signIn(op, other.email, other.password);
   await expect(op.getByRole("heading", { name: /Welcome/u })).toBeVisible();
   await op.goto("/en/rojmel");
-  await expect(op.getByText("You do not hold any business cash.")).toBeVisible();
+  // Scoped to the page content: while streaming, the message can briefly exist twice in the document.
+  await expect(op.locator("main").getByText("You do not hold any business cash.").filter({ visible: true })).toBeVisible();
   await expect(op.getByText(CUSTODY)).toHaveCount(0);
   await op.goto("/en/rojmel/closes");
   await expect(op.getByText(SHORT_REASON)).toHaveCount(0);

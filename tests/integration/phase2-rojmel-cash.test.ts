@@ -474,9 +474,47 @@ describe("N9 is a database guarantee, and verify:ledger checks the Rojmel invari
     expect(await journals()).toBe(j0);
     expect(await vouchers()).toBe(v0 + 1);
     expect((await ownerDb.cashDayClose.findUniqueOrThrow({ where: { id: countId } })).status).toBe("SUBMITTED");
+    // Reverse order: a transaction that made an entry cannot then write a count.
+    await expect(tx(async (t) => {
+      await createDraft(t, admin, { intent: "MONEY_OUT", payload, allSites: true, membershipId: null });
+      await markReviewed(t);
+    })).rejects.toThrow(/N9/u);
+    expect(await vouchers()).toBe(v0 + 1);
     // The guard is per transaction: ordinary recording right after works.
     await postAs(owner, draft.id);
     expect(await journals()).toBe(j0 + 1);
+  });
+
+  it("the application database role cannot switch the N9 guard off", async () => {
+    const payload = { voucherDate: D7, amount: "26.00", categoryId: cats.material, siteId: siteA, paymentMode: "CASH", moneyAccountId: office };
+    // Resetting the old transaction setting has no effect: the marks are in a table the app role cannot touch.
+    await expect(tx(async (t) => {
+      await markReviewed(t);
+      await t.$executeRawUnsafe("SELECT set_config('siteledger.cash_count_tx', 'off', true)");
+      await createDraft(t, admin, { intent: "MONEY_OUT", payload, allSites: true, membershipId: null });
+    })).rejects.toThrow(/N9/u);
+    await expect(tx((t) => t.$executeRawUnsafe("DELETE FROM guard_tx"))).rejects.toThrow(/permission denied/u);
+    await expect(tx((t) => t.$executeRawUnsafe("INSERT INTO guard_tx (xid, kind) VALUES (pg_current_xact_id(), 'posting')"))).rejects.toThrow(/permission denied/u);
+    await expect(tx((t) => t.$executeRawUnsafe("ALTER TABLE voucher DISABLE TRIGGER voucher_no_cash_count"))).rejects.toThrow(/must be owner/u);
+    await expect(tx((t) => t.$executeRawUnsafe("SET LOCAL session_replication_role = replica"))).rejects.toThrow(/permission denied/u);
+    expect((await ownerDb.cashDayClose.findUniqueOrThrow({ where: { id: countId } })).status).toBe("SUBMITTED");
+  });
+
+  it("supervisor cash stays default-deny when approving, recording and reversing", async () => {
+    const m = await addMember(orgId, ["accountant"], { totp: true });
+    await ownerDb.membershipSite.create({ data: { organizationId: orgId, membershipId: m.membership.id, siteId: siteA } });
+    const siteAccountant = await contextFor(orgId, m.user.id, { stepUp: true });
+    const D8 = "2026-12-08";
+    const held = await spend(owner, D8, "40.00", custody1, siteA, "CASH", false);
+    const shared = await spend(owner, D8, "41.00", office, siteA, "CASH", false);
+    as(siteAccountant);
+    expect((await err(acc.postEntryAction({ id: held.id }))).messageKey).toBe("cash_custody_not_yours");
+    expect((await err(acc.approveEntryAction({ id: held.id }))).messageKey).toBe("cash_custody_not_yours");
+    // Office cash on their site is theirs to record as before.
+    await ok(acc.postEntryAction({ id: shared.id }));
+    await postAs(owner, held.id);
+    as(siteAccountant);
+    expect((await err(acc.reverseEntryAction({ id: held.id, reason: "Synthetic reversal", reversalDate: D8 }))).messageKey).toBe("cash_custody_not_yours");
   });
 
   it("the verify:ledger invariants pass, compare real counts, and catch a wrong count or a missing N9 guard", async () => {
@@ -500,6 +538,19 @@ describe("N9 is a database guarantee, and verify:ledger checks the Rojmel invari
           VALUES (gen_random_uuid(), '${orgId}', '${custody2}', '2026-11-30', 'SUBMITTED', 5.00, 5.00, 0, '0|0.00|0.00', '${owner.auth.userId}', now())`);
         const bad = await ledgerInvariants((q) => c.query(q));
         expect(bad.find((x) => x.name.startsWith("current cash counts"))).toMatchObject({ ok: false });
+      } finally {
+        await c.query("ROLLBACK");
+      }
+      await c.query("BEGIN");
+      try {
+        // A move between own accounts that reached a spending account is caught (guards switched off only inside
+        // this rolled-back transaction, as the owner).
+        const expense = await tx((t) => resolveRole(t, orgId, "MATERIAL_CONSUMED"));
+        await c.query("ALTER TABLE journal_line DISABLE TRIGGER USER");
+        await c.query(`UPDATE journal_line SET account_id = '${expense}' WHERE id = (SELECT l.id FROM journal_line l JOIN journal_entry e ON e.id = l.entry_id
+          WHERE e.intent = 'TRANSFER' AND e.organization_id = '${orgId}' LIMIT 1)`);
+        const leak = await ledgerInvariants((q) => c.query(q));
+        expect(leak.find((x) => x.name.startsWith("moves between own accounts"))).toMatchObject({ ok: false });
       } finally {
         await c.query("ROLLBACK");
       }

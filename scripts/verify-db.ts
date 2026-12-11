@@ -15,7 +15,10 @@ const TENANT_TABLES = ["organization", "membership", "role", "role_permission", 
   "book", "account", "fiscal_year", "accounting_period", "journal_entry", "journal_line", "number_sequence",
   "business_profile", "business_owner", "account_role_map", "bank_account", "voucher", "voucher_line", "import_batch", "import_row", "import_source",
   "party", "site_milestone", "site_progress", "site_change_order", "site_status_change",
-  "cost_head", "entry_category", "site_budget_revision", "site_budget_line"];
+  "cost_head", "entry_category", "site_budget_revision", "site_budget_line",
+  "approval_rule", "recurring_template", "recurring_occurrence", "cash_day_close"];
+// N9 (ADR-0040): cash counts and entries never share a transaction; the marks are not writable by the app role.
+const N9_TRIGGERS = ["cash_day_close_mark_tx", "cash_day_close_no_posting", "journal_entry_no_cash_count", "journal_line_no_cash_count", "voucher_no_cash_count"];
 // Ledger safeguards that must exist (migration 20261209120000_ledger_core).
 const LEDGER_TRIGGERS = ["journal_entry_guard", "journal_line_guard", "journal_entry_balanced", "journal_line_balanced",
   "account_guard", "fiscal_year_guard", "accounting_period_guard",
@@ -53,6 +56,14 @@ async function main() {
   );
   const p = priv.rows[0];
   check("app role cannot alter audit log, schema or bypass RLS", !p.upd && !p.del && !p.ins && !p.ddl && !p.bypass);
+
+  const n9 = await c.query("SELECT tgname FROM pg_trigger WHERE tgname = ANY($1) AND tgenabled = 'O'", [N9_TRIGGERS]);
+  const n9Missing = N9_TRIGGERS.filter((t) => !n9.rows.find((r) => r.tgname === t));
+  const gp = (await c.query(
+    `SELECT has_table_privilege($1, 'guard_tx', 'SELECT') OR has_table_privilege($1, 'guard_tx', 'INSERT')
+       OR has_table_privilege($1, 'guard_tx', 'UPDATE') OR has_table_privilege($1, 'guard_tx', 'DELETE') AS any`, [appRole])).rows[0];
+  check("N9 guards: cash counts never share a transaction with entries", n9Missing.length === 0 && !gp.any,
+    n9Missing.length ? `missing: ${n9Missing.join(", ")}` : gp.any ? "app role can access guard_tx" : `${N9_TRIGGERS.length} triggers`);
 
   const trg = await c.query("SELECT tgname FROM pg_trigger WHERE tgname = ANY($1) AND tgenabled = 'O'", [LEDGER_TRIGGERS]);
   const missingTrg = LEDGER_TRIGGERS.filter((t) => !trg.rows.find((r) => r.tgname === t));
