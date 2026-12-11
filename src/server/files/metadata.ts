@@ -6,23 +6,25 @@ import type { SniffedType } from "./sniff";
  * - JPEG: every EXIF/XMP/IPTC/comment/vendor segment is dropped (this removes GPS, camera serials, maker notes and
  *   thumbnails). A fresh minimal EXIF block is written back with only the **orientation** (so the photo still shows the
  *   right way up) and the **date the photo was taken**. The colour profile (ICC) and Adobe colour segment are kept.
- * - PNG: text, time and EXIF chunks are dropped.
- * - WebP: EXIF and XMP chunks are dropped and the extended-header flags updated.
- * - PDF and anything else: unchanged (documents are kept as the original file).
+ *   Segments between the scans of a progressive JPEG are checked the same way, and anything after the end-of-image
+ *   marker (phone "trailers", appended files) is dropped.
+ * - PNG and WebP: only image chunks on an allow-list are kept (unknown and text/EXIF/XMP/time chunks are dropped).
+ * - PDF: unchanged — a PDF bill is kept as the original document, including any metadata it carries.
+ * The pixel size is read from the image header (`width`, `height`) so the caller can refuse "decompression bombs".
  *
  * A file that does not parse is refused (`MalformedImage`), never stored half-cleaned.
  */
 export class MalformedImage extends Error {}
 
-export type CleanResult = { bytes: Buffer; takenAt: string | null; orientation: number | null };
+export type CleanResult = { bytes: Buffer; takenAt: string | null; orientation: number | null; width: number | null; height: number | null };
 
 const EXIF_DATE = /^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$/u;
 
 export function stripImageMetadata(input: Buffer, mime: SniffedType): CleanResult {
   if (mime === "image/jpeg") return cleanJpeg(input);
-  if (mime === "image/png") return { bytes: cleanPng(input), takenAt: null, orientation: null };
-  if (mime === "image/webp") return { bytes: cleanWebp(input), takenAt: null, orientation: null };
-  return { bytes: input, takenAt: null, orientation: null };
+  if (mime === "image/png") return { ...cleanPng(input), takenAt: null, orientation: null };
+  if (mime === "image/webp") return { ...cleanWebp(input), takenAt: null, orientation: null };
+  return { bytes: input, takenAt: null, orientation: null, width: null, height: null };
 }
 
 /** "2026:12:10 09:15:00" (camera local time) → "2026-12-10T09:15:00"; anything else → null. */
@@ -40,15 +42,22 @@ function cleanJpeg(b: Buffer): CleanResult {
   const kept: Buffer[] = [];
   let orientation: number | null = null;
   let date: string | null = null;
+  let width: number | null = null;
+  let height: number | null = null;
+  let scans = 0;
   let i = 2;
   for (;;) {
-    if (i >= b.length) throw new MalformedImage("no image data");
+    if (i >= b.length) throw new MalformedImage("no end of image");
     if (b[i] !== 0xff) throw new MalformedImage("bad marker");
     while (i < b.length && b[i] === 0xff) i++; // fill bytes
     if (i >= b.length) throw new MalformedImage("truncated");
     const marker = b[i]!;
     i++;
-    if (marker === 0xd9) throw new MalformedImage("no image data");
+    if (marker === 0xd9) {
+      if (!scans || width === null) throw new MalformedImage("no image data");
+      kept.push(Buffer.from([0xff, 0xd9]));
+      break; // anything after the end of the image is dropped
+    }
     if ((marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
       kept.push(Buffer.from([0xff, marker]));
       continue;
@@ -60,9 +69,22 @@ function cleanJpeg(b: Buffer): CleanResult {
     const data = b.subarray(i + 2, i + len);
     i += len;
     if (marker === 0xda) {
-      // Start of scan: the rest is compressed image data (and the end marker); keep it as it is.
-      kept.push(seg, b.subarray(i));
-      break;
+      // Start of scan: keep the header and the compressed data up to the next real marker (0xFF followed by
+      // something other than a stuffed 0x00 or a restart marker), then carry on reading segments.
+      if (width === null) throw new MalformedImage("scan before frame header");
+      scans++;
+      let j = i;
+      while (j + 1 < b.length && !(b[j] === 0xff && b[j + 1] !== 0x00 && !(b[j + 1]! >= 0xd0 && b[j + 1]! <= 0xd7))) j++;
+      if (j + 1 >= b.length) throw new MalformedImage("truncated scan");
+      kept.push(seg, b.subarray(i, j));
+      i = j;
+      continue;
+    }
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (data.length < 5) throw new MalformedImage("bad frame header");
+      height = data.readUInt16BE(1);
+      width = data.readUInt16BE(3);
+      if (!width || !height) throw new MalformedImage("no image size");
     }
     if (marker === 0xe1) {
       if (data.subarray(0, 6).toString("latin1") === "Exif\0\0") {
@@ -81,7 +103,7 @@ function cleanJpeg(b: Buffer): CleanResult {
   const head = Buffer.from([0xff, 0xd8]);
   // The new EXIF block goes after a JFIF header (if any), as the standard expects.
   const jfifFirst = kept[0] && kept[0][1] === 0xe0 ? [kept.shift()!] : [];
-  return { bytes: Buffer.concat([head, ...jfifFirst, ...(exif ? [exif] : []), ...kept]), takenAt, orientation };
+  return { bytes: Buffer.concat([head, ...jfifFirst, ...(exif ? [exif] : []), ...kept]), takenAt, orientation, width, height };
 }
 
 type ExifInfo = { orientation: number | null; date: string | null };
@@ -169,33 +191,49 @@ function buildExif(orientation: number | null, date: string | null): Buffer | nu
 
 // ───────────── PNG ─────────────
 
-const PNG_DROP = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME"]);
+/** Image chunks that are kept; everything else (text, time, EXIF, private chunks) is dropped. */
+const PNG_KEEP = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "cICP", "sBIT", "bKGD", "pHYs", "acTL", "fcTL", "fdAT"]);
 
-function cleanPng(b: Buffer): Buffer {
+function cleanPng(b: Buffer): { bytes: Buffer; width: number; height: number } {
   const out: Buffer[] = [b.subarray(0, 8)];
   let i = 8;
   let ended = false;
+  let width = 0;
+  let height = 0;
+  let idat = false;
   while (i < b.length) {
     if (i + 12 > b.length) throw new MalformedImage("truncated chunk");
     const len = b.readUInt32BE(i);
     const end = i + 12 + len;
     if (len > 0x7fffffff || end > b.length) throw new MalformedImage("bad chunk length");
     const type = b.subarray(i + 4, i + 8).toString("latin1");
-    if (!PNG_DROP.has(type)) out.push(b.subarray(i, end));
+    if (i === 8) {
+      if (type !== "IHDR" || len < 8) throw new MalformedImage("no header");
+      width = b.readUInt32BE(i + 8);
+      height = b.readUInt32BE(i + 12);
+      if (!width || !height) throw new MalformedImage("no image size");
+    }
+    if (type === "IDAT") idat = true;
+    if (PNG_KEEP.has(type)) out.push(b.subarray(i, end));
     i = end;
     if (type === "IEND") { ended = true; break; }
   }
-  if (!ended) throw new MalformedImage("no end chunk");
-  return Buffer.concat(out);
+  if (!ended || !idat) throw new MalformedImage("no image data");
+  return { bytes: Buffer.concat(out), width, height };
 }
 
 // ───────────── WebP ─────────────
 
-function cleanWebp(b: Buffer): Buffer {
+/** Image chunks that are kept; EXIF, XMP and unknown chunks are dropped. */
+const WEBP_KEEP = new Set(["VP8 ", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF", "ICCP"]);
+
+function cleanWebp(b: Buffer): { bytes: Buffer; width: number; height: number } {
   if (b.length < 20) throw new MalformedImage("truncated");
   const riffEnd = 8 + b.readUInt32LE(4);
   if (riffEnd > b.length) throw new MalformedImage("bad size");
   const chunks: Buffer[] = [];
+  let width = 0;
+  let height = 0;
   let i = 12;
   while (i < riffEnd) {
     if (i + 8 > riffEnd) throw new MalformedImage("truncated chunk");
@@ -203,18 +241,32 @@ function cleanWebp(b: Buffer): Buffer {
     const size = b.readUInt32LE(i + 4);
     const end = i + 8 + size + (size % 2);
     if (end > riffEnd) throw new MalformedImage("bad chunk length");
-    if (type !== "EXIF" && type !== "XMP ") {
+    const d = b.subarray(i + 8, i + 8 + size);
+    if (type === "VP8X" && size >= 10) {
+      width = 1 + d.readUIntLE(4, 3);
+      height = 1 + d.readUIntLE(7, 3);
+    } else if (type === "VP8 " && size >= 10 && !width) {
+      if (d[3] !== 0x9d || d[4] !== 0x01 || d[5] !== 0x2a) throw new MalformedImage("bad frame");
+      width = d.readUInt16LE(6) & 0x3fff;
+      height = d.readUInt16LE(8) & 0x3fff;
+    } else if (type === "VP8L" && size >= 5 && !width) {
+      if (d[0] !== 0x2f) throw new MalformedImage("bad frame");
+      const bits = d.readUInt32LE(1);
+      width = 1 + (bits & 0x3fff);
+      height = 1 + ((bits >>> 14) & 0x3fff);
+    }
+    if (WEBP_KEEP.has(type)) {
       const c = Buffer.from(b.subarray(i, end));
       if (type === "VP8X" && size >= 1) c[8] = c[8]! & ~0x0c; // clear the EXIF and XMP flags
       chunks.push(c);
     }
     i = end;
   }
-  if (!chunks.length) throw new MalformedImage("no image data");
+  if (!chunks.length || !width || !height) throw new MalformedImage("no image data");
   const body = Buffer.concat(chunks);
   const head = Buffer.alloc(12);
   head.write("RIFF", 0, "latin1");
   head.writeUInt32LE(body.length + 4, 4);
   head.write("WEBP", 8, "latin1");
-  return Buffer.concat([head, body]);
+  return { bytes: Buffer.concat([head, body]), width, height };
 }

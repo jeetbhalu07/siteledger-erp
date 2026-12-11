@@ -136,11 +136,42 @@ ALTER TABLE recurring_template ADD CONSTRAINT recurring_template_dates CHECK (en
 ALTER TABLE recurring_occurrence ADD CONSTRAINT recurring_occurrence_status CHECK (status IN ('CREATED','FAILED') AND (status <> 'FAILED' OR error IS NOT NULL));
 ALTER TABLE attachment ADD CONSTRAINT attachment_taken_at CHECK (taken_at IS NULL OR taken_at ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$');
 -- Segregation of duties: an approved entry was approved by someone other than the person who prepared it.
--- Imported opening balances are exempt: they are approved as a batch (import_batch.approved_by_id), behind gate G6,
--- with their own reviewer/approver separation for extracted data (src/modules/imports/service.ts).
+-- The only exception is an imported opening balance: it is approved as a batch (import_batch.approved_by_id), behind
+-- gate G6, with its own reviewer/approver separation for extracted data (src/modules/imports/service.ts). The trigger
+-- voucher_import_provenance below makes that provenance impossible to attach to any other entry.
 ALTER TABLE voucher ADD CONSTRAINT voucher_approval_sod CHECK (
-  status <> 'APPROVED' OR import_batch_id IS NOT NULL OR (approved_by_id IS NOT NULL AND approved_by_id <> created_by_id)
+  status <> 'APPROVED'
+  OR (intent = 'OPENING_BALANCE' AND import_batch_id IS NOT NULL AND approved_by_id IS NOT NULL)
+  OR (approved_by_id IS NOT NULL AND approved_by_id <> created_by_id)
 );
+-- One entry per import batch.
+CREATE UNIQUE INDEX voucher_import_batch_unique ON voucher (organization_id, import_batch_id) WHERE import_batch_id IS NOT NULL;
+
+-- Import provenance cannot be forged: it is set only when the entry is created, only on an opening balance, only from
+-- an APPROVED batch of the same organization; it never changes afterwards; and an imported entry can only be marked
+-- approved by the person who approved its batch.
+CREATE FUNCTION voucher_import_provenance() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE b_status text; b_approver uuid;
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.import_batch_id IS DISTINCT FROM OLD.import_batch_id THEN
+    RAISE EXCEPTION 'the import batch of an entry cannot be changed' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.import_batch_id IS NULL THEN RETURN NEW; END IF;
+  IF NEW.intent <> 'OPENING_BALANCE' THEN
+    RAISE EXCEPTION 'only opening balances come from an import batch' USING ERRCODE = '23514';
+  END IF;
+  SELECT status::text, approved_by_id INTO b_status, b_approver FROM import_batch
+  WHERE id = NEW.import_batch_id AND organization_id = NEW.organization_id;
+  IF TG_OP = 'INSERT' AND (b_status IS DISTINCT FROM 'APPROVED' OR b_approver IS NULL) THEN
+    RAISE EXCEPTION 'an entry can come only from an approved import batch' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.status = 'APPROVED' AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'APPROVED')
+     AND (b_approver IS NULL OR NEW.approved_by_id IS DISTINCT FROM b_approver) THEN
+    RAISE EXCEPTION 'an imported entry is approved only by the approver of its batch' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER voucher_import_provenance BEFORE INSERT OR UPDATE ON voucher FOR EACH ROW EXECUTE FUNCTION voucher_import_provenance();
 
 -- ───────────── Approval freeze ─────────────
 -- While an entry waits for approval or is approved, its money details cannot change; it must go back to a draft
@@ -181,6 +212,7 @@ CREATE TRIGGER attachment_entry_guard BEFORE UPDATE ON attachment FOR EACH ROW E
 CREATE FUNCTION recurring_due(p_date date) RETURNS TABLE (organization_id uuid, template_id uuid, created_by_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT t.organization_id, t.id, t.created_by_id FROM recurring_template t
+  JOIN organization o ON o.id = t.organization_id AND o.status = 'ACTIVE' -- suspended organizations get no drafts
   WHERE t.status = 'ACTIVE' AND t.next_run_date IS NOT NULL AND t.next_run_date <= p_date
   ORDER BY t.next_run_date, t.id
 $$;

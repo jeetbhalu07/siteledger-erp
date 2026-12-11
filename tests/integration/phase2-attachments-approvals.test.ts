@@ -3,10 +3,10 @@
  * SYNTHETIC organizations, people, rules and amounts only. The approval rules and policies here are test fixtures,
  * not thresholds for any real business; the real contractor organization is never touched.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RequestContext } from "@/server/auth/session";
-import { BASE_JPEG, FAKE_CAMERA, FAKE_GPS_MARKER, jpegWithMetadata } from "../support/images";
+import { BASE_JPEG, FAKE_CAMERA, FAKE_GPS_MARKER, jpegWithMetadata, pngOfSize } from "../support/images";
 
 const current: { ctx: RequestContext | null } = { ctx: null };
 vi.mock("@/server/auth/session", () => ({ getRequestContext: async () => current.ctx, getCurrentSession: async () => current.ctx?.session ?? null }));
@@ -25,7 +25,7 @@ const { pendingApprovals, approvalRulesData } = await import("@/features/approva
 const { recurringData } = await import("@/features/recurring/queries");
 const { uploadFile, readFile } = await import("@/server/files/service");
 const { withTenantTx } = await import("@/server/db");
-const { createFiscalYear } = await import("@/modules/ledger/service");
+const { createFiscalYear, setPeriodStatus } = await import("@/modules/ledger/service");
 const setup = await import("@/modules/setup/service");
 const { provisionChart, resolveRole } = await import("@/modules/coa/service");
 const { generateDueDrafts, occurrenceKey } = await import("@/modules/recurring/service");
@@ -392,5 +392,78 @@ describe("recurring draft entries (P2-M7)", () => {
     expect(e.status).toBe("ENDED");
     expect((await err(rec.setRecurringStatusAction({ id: tpl, version: e.version, status: "ACTIVE" }))).messageKey).toBe("recurring_ended");
     await expect(ownerDb.recurringTemplate.delete({ where: { id: tpl } })).rejects.toThrow(/records are kept/u);
+  });
+});
+
+describe("pre-merge review regressions (ADR-0039)", () => {
+  it("import provenance cannot be forged: only an approved opening-balance batch, set once, approved by the batch approver", async () => {
+    as(owner);
+    const draft = (await ok(quick(out({ amount: "1234.00", siteId: siteB })))) as { id: string };
+    const book = (await ownerDb.voucher.findUniqueOrThrow({ where: { id: draft.id } })).bookId;
+    const batch = await ownerDb.importBatch.create({ data: {
+      organizationId: orgId, kind: "OPENING_BALANCES", fileName: "synthetic-forgery.csv", mapping: {}, createdById: owner.auth.userId,
+      fileSha256: createHash("sha256").update(randomUUID()).digest("hex"), asOfDate: new Date("2026-04-01T00:00:00Z"),
+    } });
+    const app = <T>(fn: Parameters<typeof withTenantTx<T>>[1]) => withTenantTx({ orgId, userId: owner.auth.userId }, fn);
+    const opening = (over: Record<string, unknown> = {}) => ({
+      organizationId: orgId, bookId: book, voucherType: "OPENING", intent: "OPENING_BALANCE", voucherDate: new Date("2026-04-01T00:00:00Z"),
+      totalAmount: "10.00", createdById: owner.auth.userId, importBatchId: batch.id, narration: "synthetic", ...over,
+    }) as never;
+    // An ordinary entry cannot be attached to a batch.
+    await expect(app((t) => t.voucher.update({ where: { id: draft.id }, data: { importBatchId: batch.id } }))).rejects.toThrow(/cannot be changed/u);
+    // Not from a batch that is not approved.
+    await expect(app((t) => t.voucher.create({ data: opening() }))).rejects.toThrow(/approved import batch/u);
+    await ownerDb.importBatch.update({ where: { id: batch.id }, data: { status: "APPROVED", approvedById: owner2.auth.userId, approvedAt: new Date() } });
+    // Not for any other kind of entry.
+    await expect(app((t) => t.voucher.create({ data: opening({ intent: "MONEY_OUT" }) }))).rejects.toThrow(/only opening balances/u);
+    const v = await app((t) => t.voucher.create({ data: opening() }));
+    // One entry per batch.
+    await expect(app((t) => t.voucher.create({ data: opening() }))).rejects.toThrow();
+    // Approved only by the batch's approver: not by its creator, not by anyone else.
+    await expect(app((t) => t.voucher.update({ where: { id: v.id }, data: { status: "APPROVED", approvedById: owner.auth.userId } }))).rejects.toThrow(/approver of its batch/u);
+    await expect(app((t) => t.voucher.update({ where: { id: v.id }, data: { status: "APPROVED", approvedById: accountant.auth.userId } }))).rejects.toThrow(/approver of its batch/u);
+    // The provenance cannot be removed to dodge the rules either.
+    await expect(app((t) => t.voucher.update({ where: { id: v.id }, data: { importBatchId: null } }))).rejects.toThrow(/cannot be changed/u);
+    await app((t) => t.voucher.update({ where: { id: v.id }, data: { status: "APPROVED", approvedById: owner2.auth.userId } }));
+    await app((t) => t.voucher.update({ where: { id: v.id }, data: { status: "CANCELLED" } }));
+    // Every other entry still needs a different approver (database CHECK).
+    await expect(app((t) => t.voucher.update({ where: { id: draft.id }, data: { status: "APPROVED", approvedById: owner.auth.userId } }))).rejects.toThrow(/voucher_approval_sod/u);
+  });
+
+  it("a picture that declares a huge size is refused before it is stored", async () => {
+    const before = await ownerDb.attachment.count({ where: { organizationId: orgId } });
+    await expect(upload(sup, pngOfSize(60_000, 40_000), "entry-document", "huge.png")).rejects.toMatchObject({ code: "VALIDATION", messageKey: "files.tooManyPixels" });
+    await expect(upload(sup, pngOfSize(12_001, 10), "entry-document", "wide.png")).rejects.toMatchObject({ messageKey: "files.tooManyPixels" });
+    expect(await ownerDb.attachment.count({ where: { organizationId: orgId } })).toBe(before);
+    expect((await upload(sup, pngOfSize(4000, 3000), "entry-document", "ok.png")).id).toBeTruthy();
+  });
+
+  it("recurring drafts: none for a suspended organization; a draft in a locked month cannot be recorded", async () => {
+    const dueHere = async () => (await ownerDb.$queryRaw<{ organization_id: string }[]>`SELECT organization_id FROM recurring_due('2099-12-31'::date)`)
+      .filter((r) => r.organization_id === orgId).length;
+    const tpl2 = await ownerDb.recurringTemplate.create({ data: {
+      organizationId: orgId, name: "Synthetic suspended check", intent: "MONEY_OUT", payload: {}, frequency: "MONTHLY", dayOfMonth: 1,
+      startDate: new Date("2026-04-01T00:00:00Z"), nextRunDate: new Date("2099-01-01T00:00:00Z"), createdById: accountant.auth.userId,
+    } });
+    expect(await dueHere()).toBeGreaterThanOrEqual(1);
+    await ownerDb.organization.update({ where: { id: orgId }, data: { status: "SUSPENDED" } });
+    try {
+      expect(await dueHere()).toBe(0);
+    } finally {
+      await ownerDb.organization.update({ where: { id: orgId }, data: { status: "ACTIVE" } });
+    }
+    await ownerDb.recurringTemplate.update({ where: { id: tpl2.id }, data: { status: "ENDED", nextRunDate: null } });
+
+    // A recurring draft is an ordinary draft: recording it still checks the month.
+    const v = await ownerDb.voucher.findFirstOrThrow({ where: { organizationId: orgId, recurringTemplateId: { not: null }, status: "DRAFT", voucherDate: new Date("2026-11-30T00:00:00Z") } });
+    const period = await ownerDb.accountingPeriod.findFirstOrThrow({ where: { organizationId: orgId, startDate: { lte: v.voucherDate }, endDate: { gte: v.voucherDate } } });
+    await tx((t) => setPeriodStatus(t, admin, { periodId: period.id, status: "LOCKED", reason: "Synthetic lock for test" }));
+    try {
+      as(owner);
+      expect((await err(acc.postEntryAction({ id: v.id }))).messageKey).toBe("ledger_period_locked");
+      expect(await status(v.id)).toBe("DRAFT");
+    } finally {
+      await tx((t) => setPeriodStatus(t, admin, { periodId: period.id, status: "OPEN", reason: "Synthetic reopen for test" }));
+    }
   });
 });

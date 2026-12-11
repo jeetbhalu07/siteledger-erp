@@ -7,8 +7,8 @@ import { recordAudit } from "../audit/service";
 import { decryptBytes, encryptBytes, sha256Hex } from "../security/crypto";
 import type { RequestInfo } from "../security/request-info";
 import { voucherScope } from "@/modules/vouchers/scope";
-import { FILE_PURPOSES, isFilePurpose, isSiteScoped, isVoucherScoped } from "./purposes";
-import { MalformedImage, stripImageMetadata } from "./metadata";
+import { FILE_PURPOSES, IMAGE_LIMITS, isFilePurpose, isSiteScoped, isVoucherScoped } from "./purposes";
+import { MalformedImage, stripImageMetadata, type CleanResult } from "./metadata";
 import { sniffMime } from "./sniff";
 import { storage } from "./storage";
 
@@ -32,12 +32,16 @@ export async function uploadFile(auth: AuthContext, input: UploadInput, info: Re
   const mime = sniffMime(input.bytes);
   if (!mime || !(rule.types as readonly string[]).includes(mime)) throw new AppError("VALIDATION", "files.badType");
   // Location (GPS), camera and other personal metadata is removed from every image; PDFs are kept as the original.
-  let clean: { bytes: Buffer; takenAt: string | null };
+  let clean: CleanResult;
   try {
     clean = stripImageMetadata(input.bytes, mime);
   } catch (e) {
     if (e instanceof MalformedImage) throw new AppError("VALIDATION", "files.badType");
     throw e;
+  }
+  if (clean.width !== null && clean.height !== null
+    && (clean.width > IMAGE_LIMITS.maxSide || clean.height > IMAGE_LIMITS.maxSide || clean.width * clean.height > IMAGE_LIMITS.maxPixels)) {
+    throw new AppError("VALIDATION", "files.tooManyPixels");
   }
   const bytes = clean.bytes;
 
@@ -55,7 +59,7 @@ export async function uploadFile(auth: AuthContext, input: UploadInput, info: Re
       });
       await recordAudit(tx, {
         orgId: auth.orgId, actorUserId: auth.userId, action: "file.upload", entity: "attachment", entityId: id,
-        after: { purpose: input.purpose, mime, size: bytes.length, sha256: attachment.sha256, metadataRemoved: bytes.length !== input.bytes.length },
+        after: { purpose: input.purpose, mime, size: bytes.length, sha256: attachment.sha256, metadataRemoved: bytes.length !== input.bytes.length, width: clean.width, height: clean.height },
         ip: info.ip, userAgent: info.userAgent, requestId: info.requestId,
       });
       return { id, mime, size: attachment.size, fileName: attachment.fileName };

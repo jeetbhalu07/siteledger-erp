@@ -98,3 +98,31 @@ export function webpWithMetadata() {
   const h = Buffer.alloc(8); h.write("RIFF", 0, "latin1"); h.writeUInt32LE(body.length, 4);
   return Buffer.concat([h, body]);
 }
+
+/** BASE_JPEG with metadata hidden AFTER the image data: an EXIF/XMP segment before the end marker and a trailer after it. */
+export function jpegWithLateMetadata() {
+  const xmp = seg(0xe1, Buffer.from(`http://ns.adobe.com/xap/1.0/\0<x>${FAKE_GPS_MARKER}</x>`, "latin1"));
+  const body = BASE_JPEG.subarray(0, BASE_JPEG.length - 2);
+  return Buffer.concat([body, xmp, Buffer.from([0xff, 0xd9]), Buffer.from(`TRAILER ${FAKE_CAMERA}`, "latin1")]);
+}
+
+/** A PNG of any declared size (the pixel data is not decoded), optionally with an extra chunk. */
+export function pngOfSize(width: number, height: number, extra?: { type: string; data: Buffer }) {
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const idat = Buffer.from("789c63f8cfc0000003010100c9fe92ef", "hex");
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"), pngChunk("IHDR", ihdr), ...(extra ? [pngChunk(extra.type, extra.data)] : []),
+    pngChunk("IDAT", idat), pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** webpWithMetadata plus an unknown chunk carrying the fake GPS text. */
+export function webpWithUnknownChunk() {
+  const base = webpWithMetadata();
+  const data = Buffer.from(`${FAKE_GPS_MARKER}!`, "latin1");
+  const h = Buffer.alloc(8); h.write("zzGP", 0, "latin1"); h.writeUInt32LE(data.length, 4);
+  const extra = Buffer.concat([h, data, data.length % 2 ? Buffer.alloc(1) : Buffer.alloc(0)]);
+  const out = Buffer.concat([base, extra]);
+  out.writeUInt32LE(out.length - 8, 4);
+  return out;
+}

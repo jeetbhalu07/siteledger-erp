@@ -44,6 +44,13 @@ export const FILE_PURPOSES = {
 /** Most documents one entry can carry (a technical limit for the upload screen, not a business rule). */
 export const MAX_ENTRY_DOCUMENTS = 20;
 
+/**
+ * Largest image accepted, read from the image header (a technical limit like `maxBytes`, not a business rule). It stops
+ * small files that declare a huge picture ("decompression bombs") from freezing the browser of whoever opens them.
+ * 50 megapixels covers full-resolution phone photos; uploads from the app are reduced to 2000 px anyway.
+ */
+export const IMAGE_LIMITS = { maxSide: 12_000, maxPixels: 50_000_000 } as const;
+
 /** Browser-side photo compression targets (doc 10 §3: ≤ 2000 px on the long side, about ≤ 500 KB). */
 export const PHOTO_COMPRESSION = { maxSide: 2000, targetBytes: 500 * 1024 } as const;
 

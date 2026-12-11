@@ -4,7 +4,7 @@ import { exifDateToIso, MalformedImage, stripImageMetadata } from "@/server/file
 import { sniffMime } from "@/server/files/sniff";
 import { addDays, followingOccurrence, nextOccurrence, type Schedule } from "@/modules/recurring/schedule";
 import { ruleMatches } from "@/modules/approvals/match";
-import { BASE_JPEG, FAKE_CAMERA, FAKE_GPS_MARKER, jpegWithMetadata, pngWithMetadata, webpWithMetadata } from "../support/images";
+import { BASE_JPEG, FAKE_CAMERA, FAKE_GPS_MARKER, jpegWithLateMetadata, jpegWithMetadata, pngOfSize, pngWithMetadata, webpWithMetadata, webpWithUnknownChunk } from "../support/images";
 
 const has = (b: Buffer, s: string) => b.includes(Buffer.from(s, "latin1"));
 
@@ -56,6 +56,34 @@ describe("image metadata removal", () => {
     expect(() => stripImageMetadata(overrun, "image/png")).toThrow(MalformedImage);
     const pdf = Buffer.from("%PDF-1.4\n/Author (Someone)\n%%EOF", "latin1");
     expect(stripImageMetadata(pdf, "application/pdf").bytes.equals(pdf)).toBe(true);
+  });
+
+  it("JPEG: metadata after the image data and anything after the end marker are removed too", () => {
+    const input = jpegWithLateMetadata();
+    expect(has(input, FAKE_GPS_MARKER) && has(input, FAKE_CAMERA)).toBe(true);
+    const r = stripImageMetadata(input, "image/jpeg");
+    expect(has(r.bytes, FAKE_GPS_MARKER) || has(r.bytes, FAKE_CAMERA)).toBe(false);
+    expect(r.bytes.subarray(-2).equals(Buffer.from([0xff, 0xd9]))).toBe(true);
+    expect(r.bytes.equals(BASE_JPEG)).toBe(true);
+  });
+
+  it("PNG and WebP keep only image chunks: unknown/private chunks are dropped", () => {
+    const png = stripImageMetadata(pngOfSize(4, 3, { type: "prVt", data: Buffer.from(FAKE_GPS_MARKER, "latin1") }), "image/png");
+    expect(has(png.bytes, FAKE_GPS_MARKER) || has(png.bytes, "prVt")).toBe(false);
+    const webp = stripImageMetadata(webpWithUnknownChunk(), "image/webp").bytes;
+    expect(has(webp, FAKE_GPS_MARKER) || has(webp, "zzGP")).toBe(false);
+    expect(webp.readUInt32LE(4)).toBe(webp.length - 8);
+  });
+
+  it("the picture size is read from the header of every image type", () => {
+    expect(stripImageMetadata(BASE_JPEG, "image/jpeg")).toMatchObject({ width: 96, height: 64 });
+    expect(stripImageMetadata(pngOfSize(60_000, 40_000), "image/png")).toMatchObject({ width: 60_000, height: 40_000 });
+    expect(stripImageMetadata(webpWithMetadata(), "image/webp")).toMatchObject({ width: 1, height: 1 });
+    expect(stripImageMetadata(Buffer.from("%PDF-1.4\n%%EOF", "latin1"), "application/pdf")).toMatchObject({ width: null, height: null });
+    // A PNG without image data, or a JPEG without an end marker, is refused.
+    const noIdat = Buffer.concat([pngOfSize(1, 1).subarray(0, 33), pngOfSize(1, 1).subarray(-12)]);
+    expect(() => stripImageMetadata(noIdat, "image/png")).toThrow(MalformedImage);
+    expect(() => stripImageMetadata(BASE_JPEG.subarray(0, BASE_JPEG.length - 2), "image/jpeg")).toThrow(MalformedImage);
   });
 
   it("EXIF dates: only real calendar dates are kept", () => {

@@ -324,7 +324,8 @@
   "files": {
     "tooLarge": "The file is too large (maximum {max}).",
     "badType": "This type of file is not allowed.",
-    "failed": "Upload failed. Please try again."
+    "failed": "Upload failed. Please try again.",
+    "tooManyPixels": "The picture is too large in pixels. Take or choose a smaller photo."
   },
   "errors": {
     "UNAUTHENTICATED": "Please sign in again.",
