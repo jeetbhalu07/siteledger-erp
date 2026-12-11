@@ -32,7 +32,31 @@ type OfflineApi = {
   changed(): void;
 };
 
-const OfflineContext = createContext<OfflineApi | null>(null);
+/**
+ * The context value never changes for an owner: state reaches components through a subscription, not through
+ * context. A changing context value would propagate into streamed parts of the page that are still hydrating, and
+ * React would then throw their server HTML away and render them again in the browser (leaving the late server copy
+ * hidden in the page). Subscriptions only re-render components that are already hydrated.
+ */
+type Hub = {
+  subscribe(cb: () => void): () => void;
+  get(): OfflineApi;
+  initial: OfflineApi;
+  publish(next: OfflineApi): void;
+};
+
+function createHub(initial: OfflineApi): Hub {
+  let current = initial;
+  const listeners = new Set<() => void>();
+  return {
+    subscribe(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
+    get: () => current,
+    initial,
+    publish(next) { current = next; for (const cb of listeners) cb(); },
+  };
+}
+
+const OfflineContext = createContext<Hub | null>(null);
 const CHANNEL = "siteledger-offline";
 const LOCK = "siteledger-offline-sync";
 /** Technical retry period while entries wait (not a business rule). */
@@ -49,8 +73,10 @@ export function useNavigatorOnline(): boolean {
   return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }
 
+const noHub = () => null;
 export function useOffline(): OfflineApi | null {
-  return useContext(OfflineContext);
+  const hub = useContext(OfflineContext);
+  return useSyncExternalStore(hub ? hub.subscribe : noSubscribe, hub ? hub.get : noHub, hub ? () => hub.initial : noHub);
 }
 
 export function OfflineProvider({ owner, names, children }: { owner: Owner; names: { user: string; org: string }; children: ReactNode }) {
@@ -176,12 +202,19 @@ export function OfflineProvider({ owner, names, children }: { owner: Owner; name
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, names.user, names.org]);
 
-  const api = useMemo<OfflineApi>(() => ({ supported, online, owner, store, items, pending, syncing, ownDevice, lastReport, setOwnDevice, syncNow, refresh, changed }),
+  // One hub per owner. Its first value matches what the server rendered, so hydration sees no change.
+  const hub = useMemo(() => createHub({
+    supported: false, online: true, owner, store, items: [], pending: 0, syncing: false, ownDevice: false, lastReport: null,
+    setOwnDevice: async () => undefined, syncNow: async () => null, refresh: async () => undefined, changed: () => undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [supported, online, key, items, pending, syncing, ownDevice, lastReport, setOwnDevice, syncNow, refresh, changed]);
+  }), [key]);
+  useEffect(() => {
+    hub.publish({ supported, online, owner, store, items, pending, syncing, ownDevice, lastReport, setOwnDevice, syncNow, refresh, changed });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hub, supported, online, items, pending, syncing, ownDevice, lastReport, setOwnDevice, syncNow, refresh, changed]);
 
   return (
-    <OfflineContext.Provider value={api}>
+    <OfflineContext.Provider value={hub}>
       {children}
       <p role="status" aria-live="polite" className="sr-only" data-testid="offline-announcer">{announcement}</p>
     </OfflineContext.Provider>

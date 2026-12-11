@@ -19,6 +19,7 @@ Update this at the end of every session. Newest entry on top.
 
 **Tests** (one suite at a time; advisory lock kept)
 - Unit 115 (+21 `phase2-offline.test.ts`: queue isolation, no credentials stored, editability, sign-out, sync engine — lost answer, repeated sync, crash mid-sync, expiry, refusal, duplicate review, photos first with reuse, back-off; fingerprint; snapshot; service-worker cache scope), integration 702 (+13 `phase2-offline-sync.test.ts`, +6 matrix rows), E2E 45 (+6 `phase2e-offline.spec.ts`, Chrome offline emulation): **862 in total**; the matrix makes 495 permission checks.
+- CI found a real defect (first PR runs): the offline provider's context value changed right after loading, and React then dropped the server HTML of streamed parts still hydrating and rendered them again, leaving a hidden late copy of the content (strict-mode duplicates in existing specs). Fixed at the source: the context value is constant per owner and components subscribe to changes (`useSyncExternalStore`). The existing assertions that caught it are unchanged.
 - E2E fixes during development (no assertion weakened): the lost-answer journey now holds the network down until it has checked the waiting state (the app had correctly resent on its own); the spec reuses one signed-in session because sign-in is rate-limited per email (10 / 15 min — limit unchanged).
 - Screenshots 48–55 in `docs/screenshots/phase-2/` (360 en/gu light/dark, 1280); older screenshots restored unchanged.
 
